@@ -46,3 +46,8 @@ alter table public.patients enable row level security;
 -- Keep patient data de-identified (Bed + Initials + Age/Sex only) for PDPA safety.
 create policy "Allow room access" on public.rooms for all using (true) with check (true);
 create policy "Allow patient access" on public.patients for all using (true) with check (true);
+
+-- 5. Grant table permissions for Supabase publishable/anon key
+grant usage on schema public to anon, authenticated;
+grant all on table public.rooms to anon, authenticated;
+grant all on table public.patients to anon, authenticated;
