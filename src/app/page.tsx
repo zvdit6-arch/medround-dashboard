@@ -1,0 +1,311 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { AcuityLevel, PatientCase, TeamConfig } from "@/types/clinical";
+import { useWardRoom } from "@/hooks/useWardRoom";
+import { formatCaseForLine, getTeamConfig } from "@/lib/clinical-utils";
+import { RoomGateModal } from "@/components/RoomGateModal";
+import { TopBar, WorkspaceView } from "@/components/TopBar";
+import { WardOverviewView } from "@/components/WardOverviewView";
+import { CaseSidebar } from "@/components/CaseSidebar";
+import { CaseDetailView, DetailTab } from "@/components/CaseDetailView";
+import { WardTableView } from "@/components/WardTableView";
+import { NewCaseModal } from "@/components/NewCaseModal";
+import { HandoverModal } from "@/components/HandoverModal";
+import { TeamSettingsModal } from "@/components/TeamSettingsModal";
+import { PrintViews } from "@/components/PrintViews";
+
+export default function HomePage() {
+  const {
+    room,
+    nickname,
+    cases,
+    teams,
+    loading,
+    syncStatus,
+    supabaseReady,
+    enterRoom,
+    enterDemoWard,
+    leaveRoom,
+    addCase,
+    updateCase,
+    deleteCase,
+    updateTeams,
+  } = useWardRoom();
+
+  const [activeView, setActiveView] = useState<WorkspaceView>("overview");
+  const [teamFilter, setTeamFilter] = useState<string>("ALL");
+  const [acuityFilter, setAcuityFilter] = useState<
+    "ALL" | AcuityLevel | "MINE"
+  >("ALL");
+  const [showArchived, setShowArchived] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<DetailTab>("history");
+  const [nightMode, setNightMode] = useState(false);
+
+  const [showNewCase, setShowNewCase] = useState(false);
+  const [showHandover, setShowHandover] = useState(false);
+  const [showTeamSettings, setShowTeamSettings] = useState(false);
+  const [printMode, setPrintMode] = useState<"single" | "ward">("ward");
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Sync night mode class on body
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("medround_night_mode");
+      if (saved === "1") {
+        setNightMode(true);
+        document.body.classList.add("night");
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function toggleNightMode() {
+    setNightMode((prev) => {
+      const next = !prev;
+      document.body.classList.toggle("night", next);
+      try {
+        localStorage.setItem("medround_night_mode", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
+
+  function showToast(msg: string) {
+    setToast(msg);
+    setTimeout(() => {
+      setToast((curr) => (curr === msg ? null : curr));
+    }, 2600);
+  }
+
+  function handleSaveTeams(nextTeams: TeamConfig[], deletedTeamId?: string) {
+    updateTeams(nextTeams);
+    if (deletedTeamId) {
+      const fallbackTeamId = nextTeams[0]?.id || "A";
+      cases
+        .filter((c) => c.team === deletedTeamId)
+        .forEach((c) => {
+          updateCase({ ...c, team: fallbackTeamId });
+        });
+      if (teamFilter === deletedTeamId) {
+        setTeamFilter("ALL");
+      }
+      showToast(`ลบสาย ${deletedTeamId} แล้ว (ย้ายเคสไป ${getTeamConfig(nextTeams, fallbackTeamId).label})`);
+    }
+  }
+
+  // Ensure a valid selected case when in Split View
+  const selectedCase =
+    cases.find((c) => c.id === selectedId) ||
+    cases.find((c) => !c.isArchived) ||
+    cases[0] ||
+    null;
+
+  function openBedInSplit(id: string) {
+    setSelectedId(id);
+    setActiveView("split");
+  }
+
+  async function handleCopyCase(patient: PatientCase) {
+    const text = formatCaseForLine(patient, {
+      includeLabs: true,
+      includeHistory: true,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`คัดลอกไส้ราวด์ Bed ${patient.bedNumber} ลง Clipboard แล้ว`);
+    } catch {
+      showToast("ไม่สามารถคัดลอกได้ กรุณาคัดลอกผ่านหน้าส่งเวร");
+    }
+  }
+
+  async function handleCopyInvite() {
+    if (!room || typeof window === "undefined") return;
+    const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(room.code)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(
+        `คัดลอกลิงก์เชิญห้อง ${room.code} แล้ว (ส่ง PIN ให้เพื่อนแยกต่างหาก)`
+      );
+    } catch {
+      showToast(`รหัสห้องสาย: ${room.code}`);
+    }
+  }
+
+  function triggerPrint(mode: "single" | "ward", targetCase?: PatientCase) {
+    if (targetCase) setSelectedId(targetCase.id);
+    setPrintMode(mode);
+    setTimeout(() => {
+      window.print();
+    }, 80);
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="nb-box px-6 py-4 font-black text-sm">
+          กำลังโหลด MEDROUND...
+        </div>
+      </div>
+    );
+  }
+
+  if (!room) {
+    return (
+      <RoomGateModal
+        supabaseReady={supabaseReady}
+        onEnterRoom={enterRoom}
+        onEnterDemo={enterDemoWard}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <TopBar
+        room={room}
+        nickname={nickname}
+        syncStatus={syncStatus}
+        activeView={activeView}
+        nightMode={nightMode}
+        onChangeView={setActiveView}
+        onToggleNight={toggleNightMode}
+        onOpenHandover={() => setShowHandover(true)}
+        onPrintWardTable={() => triggerPrint("ward")}
+        onOpenNewCase={() => setShowNewCase(true)}
+        onOpenTeamSettings={() => setShowTeamSettings(true)}
+        onCopyInvite={handleCopyInvite}
+        onLeaveRoom={leaveRoom}
+      />
+
+      {activeView === "overview" && (
+        <WardOverviewView
+          cases={cases}
+          teams={teams}
+          nickname={nickname}
+          teamFilter={teamFilter}
+          acuityFilter={acuityFilter}
+          searchQuery={searchQuery}
+          onChangeTeamFilter={setTeamFilter}
+          onChangeAcuityFilter={setAcuityFilter}
+          onChangeSearch={setSearchQuery}
+          onSelectCase={openBedInSplit}
+          onOpenNewCase={() => setShowNewCase(true)}
+          onOpenTeamSettings={() => setShowTeamSettings(true)}
+        />
+      )}
+
+      {activeView === "split" && (
+        <main className="no-print flex-1 grid grid-cols-1 lg:grid-cols-12 min-w-0">
+          <CaseSidebar
+            cases={cases}
+            teams={teams}
+            selectedId={selectedCase?.id || null}
+            teamFilter={teamFilter}
+            showArchived={showArchived}
+            searchQuery={searchQuery}
+            onSelect={setSelectedId}
+            onChangeTeamFilter={setTeamFilter}
+            onToggleArchived={() => setShowArchived((v) => !v)}
+            onChangeSearch={setSearchQuery}
+          />
+          <CaseDetailView
+            patient={selectedCase}
+            teams={teams}
+            nickname={nickname}
+            activeTab={activeTab}
+            onChangeTab={setActiveTab}
+            onUpdate={updateCase}
+            onDelete={(id) => {
+              deleteCase(id);
+              showToast("ลบเคสออกจากวอร์ดแล้ว");
+            }}
+            onCopyCase={handleCopyCase}
+            onPrintCase={(pt) => triggerPrint("single", pt)}
+          />
+        </main>
+      )}
+
+      {activeView === "table" && (
+        <WardTableView
+          cases={cases}
+          teams={teams}
+          teamFilter={teamFilter}
+          onChangeTeamFilter={setTeamFilter}
+          onSelectCase={openBedInSplit}
+          onPrintTable={() => triggerPrint("ward")}
+          onOpenTeamSettings={() => setShowTeamSettings(true)}
+        />
+      )}
+
+      {/* Modals */}
+      {showNewCase && (
+        <NewCaseModal
+          roomId={room.id}
+          teams={teams}
+          defaultWard={room.name}
+          defaultOwner={nickname}
+          onClose={() => setShowNewCase(false)}
+          onCreate={(newCase) => {
+            addCase(newCase);
+            setSelectedId(newCase.id);
+            setActiveView("split");
+            setActiveTab("history");
+            showToast(
+              `รับเคส Bed ${newCase.bedNumber} (${getTeamConfig(teams, newCase.team).label}) เรียบร้อย`
+            );
+          }}
+        />
+      )}
+
+      {showHandover && (
+        <HandoverModal
+          cases={cases}
+          teams={teams}
+          roomName={room.name}
+          nickname={nickname}
+          initialTeam={teamFilter}
+          onClose={() => setShowHandover(false)}
+        />
+      )}
+
+      {showTeamSettings && (
+        <TeamSettingsModal
+          teams={teams}
+          cases={cases}
+          onSaveTeams={handleSaveTeams}
+          onClose={() => setShowTeamSettings(false)}
+        />
+      )}
+
+      {/* Print-Only Layouts */}
+      <PrintViews
+        mode={printMode}
+        roomName={room.name}
+        teams={teams}
+        teamFilter={teamFilter}
+        singleCase={selectedCase}
+        cases={cases}
+      />
+
+      {/* Toast */}
+      {toast && (
+        <div
+          className="no-print fixed bottom-4 right-4 z-50 px-4 py-2 text-xs font-black ink-on-color"
+          style={{
+            background: "var(--nb-yellow)",
+            border: "2px solid var(--nb-border)",
+            boxShadow: "3px 3px 0 var(--nb-shadow)",
+          }}
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

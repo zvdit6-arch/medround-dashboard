@@ -1,0 +1,148 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --nb-bg: #FFFDF5;
+  --nb-surface: #FFFFFF;
+  --nb-ink: #111111;
+  --nb-muted: #52524E;
+  --nb-border: #111111;
+  --nb-shadow: #111111;
+  --nb-yellow: #FFE659;
+  --nb-team-a: #60A5FA;
+  --nb-team-b: #34D399;
+  --nb-team-c: #C084FC;
+  --nb-team-d: #FB923C;
+  --nb-red: #FF6B6B;
+  --nb-amber: #FBBF24;
+  --nb-green: #4ADE80;
+}
+
+body.night {
+  --nb-bg: #141413;
+  --nb-surface: #1F1F1D;
+  --nb-ink: #ECEAE4;
+  --nb-muted: #9C9A92;
+  --nb-border: #57554F;
+  --nb-shadow: #050504;
+  --nb-yellow: #EAB308;
+  --nb-team-a: #3B82F6;
+  --nb-team-b: #10B981;
+  --nb-team-c: #A855F7;
+  --nb-team-d: #F97316;
+  --nb-red: #EF4444;
+  --nb-amber: #F59E0B;
+  --nb-green: #22C55E;
+}
+
+body {
+  background-color: var(--nb-bg);
+  color: var(--nb-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Sukhumvit Set", "Noto Sans Thai", "Inter", "Segoe UI", sans-serif;
+}
+
+.font-mono {
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.nb-box {
+  background-color: var(--nb-surface);
+  border: 2px solid var(--nb-border);
+  box-shadow: 4px 4px 0px var(--nb-shadow);
+}
+
+.nb-box-sm {
+  background-color: var(--nb-surface);
+  border: 2px solid var(--nb-border);
+  box-shadow: 2px 2px 0px var(--nb-shadow);
+}
+
+.nb-btn {
+  border: 2px solid var(--nb-border);
+  box-shadow: 2px 2px 0px var(--nb-shadow);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  cursor: pointer;
+}
+
+.nb-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px var(--nb-shadow);
+}
+
+.nb-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0px var(--nb-shadow);
+}
+
+.nb-card-hover {
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.nb-card-hover:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px var(--nb-shadow);
+}
+
+.nb-card-hover:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px var(--nb-shadow);
+}
+
+.nb-input {
+  background-color: var(--nb-surface);
+  color: var(--nb-ink);
+  border: 2px solid var(--nb-border);
+  padding: 0.45rem 0.65rem;
+  font-size: 0.8125rem;
+  width: 100%;
+  outline: none;
+}
+
+.nb-input:focus {
+  box-shadow: 2px 2px 0px var(--nb-shadow);
+}
+
+.ink-on-color {
+  color: #111111;
+}
+
+/* Print Styles for A4 Portrait Scut Sheet & A4 Landscape Ward Table */
+@media print {
+  body,
+  body.night {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-page-portrait {
+    page-break-after: always;
+  }
+
+  .print-table th,
+  .print-table td {
+    border: 1px solid #111111 !important;
+    padding: 4px 6px !important;
+    font-size: 10px !important;
+    line-height: 1.3 !important;
+    vertical-align: top !important;
+  }
+}
+
+.print-only {
+  display: none;
+}

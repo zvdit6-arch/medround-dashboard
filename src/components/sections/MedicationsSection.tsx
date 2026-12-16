@@ -1,0 +1,435 @@
+"use client";
+
+import { useState } from "react";
+import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { MedCategory, MedicationItem, PatientCase } from "@/types/clinical";
+import {
+  calculateMedDay,
+  createId,
+  MED_CATEGORY_LABELS,
+  todayISO,
+} from "@/lib/clinical-utils";
+
+interface MedicationsSectionProps {
+  patient: PatientCase;
+  onUpdate: (updated: PatientCase) => void;
+}
+
+interface MedFormState {
+  name: string;
+  dose: string;
+  route: string;
+  frequency: string;
+  category: MedCategory;
+  startDate: string;
+  plannedDays: string;
+  note: string;
+}
+
+const EMPTY_FORM: MedFormState = {
+  name: "",
+  dose: "",
+  route: "IV",
+  frequency: "q8h",
+  category: "antibiotic",
+  startDate: todayISO(),
+  plannedDays: "7",
+  note: "",
+};
+
+export function MedicationsSection({
+  patient,
+  onUpdate,
+}: MedicationsSectionProps) {
+  const [adding, setAdding] = useState(false);
+  const [addForm, setAddForm] = useState<MedFormState>(EMPTY_FORM);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<MedFormState>(EMPTY_FORM);
+
+  function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!addForm.name.trim()) return;
+    const parsedDays = addForm.plannedDays.trim()
+      ? Number.parseInt(addForm.plannedDays, 10)
+      : undefined;
+    const item: MedicationItem = {
+      id: createId("med"),
+      name: addForm.name.trim(),
+      dose: addForm.dose.trim(),
+      route: addForm.route.trim(),
+      frequency: addForm.frequency.trim(),
+      category: addForm.category,
+      startDate: addForm.startDate,
+      plannedDays: parsedDays && parsedDays > 0 ? parsedDays : undefined,
+      isActive: true,
+      note: addForm.note.trim() || undefined,
+    };
+    onUpdate({
+      ...patient,
+      medications: [item, ...patient.medications],
+    });
+    setAddForm({ ...EMPTY_FORM, startDate: todayISO() });
+    setAdding(false);
+  }
+
+  function startEdit(m: MedicationItem) {
+    setEditingId(m.id);
+    setEditForm({
+      name: m.name,
+      dose: m.dose,
+      route: m.route,
+      frequency: m.frequency,
+      category: m.category,
+      startDate: m.startDate,
+      plannedDays: m.plannedDays ? String(m.plannedDays) : "",
+      note: m.note || "",
+    });
+  }
+
+  function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingId || !editForm.name.trim()) return;
+    const parsedDays = editForm.plannedDays.trim()
+      ? Number.parseInt(editForm.plannedDays, 10)
+      : undefined;
+
+    onUpdate({
+      ...patient,
+      medications: patient.medications.map((m) =>
+        m.id === editingId
+          ? {
+              ...m,
+              name: editForm.name.trim(),
+              dose: editForm.dose.trim(),
+              route: editForm.route.trim(),
+              frequency: editForm.frequency.trim(),
+              category: editForm.category,
+              startDate: editForm.startDate,
+              plannedDays: parsedDays && parsedDays > 0 ? parsedDays : undefined,
+              note: editForm.note.trim() || undefined,
+            }
+          : m
+      ),
+    });
+    setEditingId(null);
+  }
+
+  function toggleActive(id: string) {
+    onUpdate({
+      ...patient,
+      medications: patient.medications.map((m) =>
+        m.id === id ? { ...m, isActive: !m.isActive } : m
+      ),
+    });
+  }
+
+  function removeMed(id: string) {
+    onUpdate({
+      ...patient,
+      medications: patient.medications.filter((m) => m.id !== id),
+    });
+  }
+
+  function renderFormFields(
+    form: MedFormState,
+    setForm: (next: MedFormState) => void
+  ) {
+    return (
+      <>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label className="block font-black mb-1">ชื่อยา *</label>
+            <input
+              className="nb-input font-bold"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="เช่น Meropenem, Ceftriaxone"
+              required
+            />
+          </div>
+          <div>
+            <label className="block font-black mb-1">หมวดหมู่</label>
+            <select
+              className="nb-input font-bold"
+              value={form.category}
+              onChange={(e) =>
+                setForm({ ...form, category: e.target.value as MedCategory })
+              }
+            >
+              <option value="antibiotic">Antibiotic (ATB)</option>
+              <option value="vasopressor">Vasopressor / Inotrope</option>
+              <option value="steroid">Steroid</option>
+              <option value="anticoagulant">Anticoagulant</option>
+              <option value="diuretic">Diuretic</option>
+              <option value="insulin">Insulin</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label className="block font-black mb-1">ขนาดยา (Dose)</label>
+            <input
+              className="nb-input"
+              value={form.dose}
+              onChange={(e) => setForm({ ...form, dose: e.target.value })}
+              placeholder="เช่น 1 g, 40 mg"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label className="block font-black mb-1">Route</label>
+            <input
+              className="nb-input"
+              value={form.route}
+              onChange={(e) => setForm({ ...form, route: e.target.value })}
+              placeholder="IV / PO / SC"
+            />
+          </div>
+          <div>
+            <label className="block font-black mb-1">Frequency</label>
+            <input
+              className="nb-input"
+              value={form.frequency}
+              onChange={(e) => setForm({ ...form, frequency: e.target.value })}
+              placeholder="q8h / OD / q12h"
+            />
+          </div>
+          <div>
+            <label className="block font-black mb-1">วันเริ่มยา</label>
+            <input
+              type="date"
+              className="nb-input font-mono"
+              value={form.startDate}
+              onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="block font-black mb-1">Plan กี่วัน (ใส่ว่างได้)</label>
+            <input
+              type="number"
+              min={1}
+              className="nb-input font-mono font-bold"
+              value={form.plannedDays}
+              onChange={(e) =>
+                setForm({ ...form, plannedDays: e.target.value })
+              }
+              placeholder="7"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block font-black mb-1">Plan / Note เพิ่มเติม</label>
+          <input
+            className="nb-input"
+            value={form.note}
+            onChange={(e) => setForm({ ...form, note: e.target.value })}
+            placeholder="เช่น ปรับตาม CrCl, พิจารณา step-down PO วันที่ 5"
+          />
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="font-black text-sm uppercase">
+            Medications &amp; ATB Day Tracker ({patient.medications.length})
+          </h3>
+          <p className="text-xs" style={{ color: "var(--nb-muted)" }}>
+            นับวันยาฆ่าเชื้อ (D.../...) อัตโนมัติจากวันเริ่มยา กด &quot;แก้ไข&quot; เพื่อปรับขนาดยา วันเริ่ม หรือ Plan กี่วันได้ตลอด
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAdding((v) => !v)}
+          className="nb-btn px-3 py-1.5 text-xs font-black inline-flex items-center gap-1 ink-on-color"
+          style={{ background: "var(--nb-yellow)" }}
+        >
+          <Plus className="w-3.5 h-3.5" /> เพิ่มยา / ATB
+        </button>
+      </div>
+
+      {adding && (
+        <form onSubmit={handleAdd} className="nb-box p-4 space-y-3 text-xs">
+          <div className="font-black uppercase">+ เพิ่มรายการยาใหม่</div>
+          {renderFormFields(addForm, setAddForm)}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAdding(false)}
+              className="nb-btn px-3 py-1 font-bold"
+              style={{ background: "var(--nb-surface)" }}
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              className="nb-btn px-4 py-1 font-black ink-on-color"
+              style={{ background: "var(--nb-team-b)" }}
+            >
+              บันทึกยา
+            </button>
+          </div>
+        </form>
+      )}
+
+      {patient.medications.length === 0 ? (
+        <div
+          className="nb-box-sm p-5 text-xs text-center font-semibold"
+          style={{ color: "var(--nb-muted)" }}
+        >
+          ยังไม่มีรายการยาสำคัญ — กด &quot;+ เพิ่มยา / ATB&quot;
+        </div>
+      ) : (
+        <div className="space-y-2.5 text-xs">
+          {patient.medications.map((m) => {
+            if (editingId === m.id) {
+              return (
+                <form
+                  key={m.id}
+                  onSubmit={handleSaveEdit}
+                  className="nb-box p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-black uppercase">
+                      แก้ไขยา &amp; Plan — {m.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(null)}
+                      className="nb-btn p-1"
+                      style={{ background: "var(--nb-surface)" }}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  {renderFormFields(editForm, setEditForm)}
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(null)}
+                      className="nb-btn px-3 py-1 font-bold"
+                      style={{ background: "var(--nb-surface)" }}
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="submit"
+                      className="nb-btn px-4 py-1 font-black inline-flex items-center gap-1 ink-on-color"
+                      style={{ background: "var(--nb-green)" }}
+                    >
+                      <Check className="w-3.5 h-3.5" /> บันทึกการแก้ไข
+                    </button>
+                  </div>
+                </form>
+              );
+            }
+
+            const dayInfo = calculateMedDay(m.startDate, m.plannedDays);
+            const isCriticalCat =
+              m.category === "antibiotic" || m.category === "vasopressor";
+
+            return (
+              <div
+                key={m.id}
+                className={`nb-box-sm p-3 flex flex-wrap items-center justify-between gap-2 ${
+                  !m.isActive ? "opacity-55" : ""
+                }`}
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="font-mono font-black px-2 py-0.5 ink-on-color"
+                      style={{
+                        background:
+                          m.category === "vasopressor"
+                            ? "var(--nb-red)"
+                            : m.category === "antibiotic"
+                              ? "var(--nb-team-a)"
+                              : "var(--nb-yellow)",
+                        border: "1.5px solid #111",
+                      }}
+                    >
+                      {MED_CATEGORY_LABELS[m.category]}
+                    </span>
+                    <span
+                      className={`font-black text-sm ${
+                        !m.isActive ? "line-through" : ""
+                      }`}
+                    >
+                      {m.name} {m.dose} {m.route} {m.frequency}
+                    </span>
+                  </div>
+                  <div className="text-xs" style={{ color: "var(--nb-muted)" }}>
+                    เริ่ม: <span className="font-mono">{m.startDate}</span>
+                    {m.plannedDays ? ` · Plan ${m.plannedDays} วัน` : ""}
+                    {m.note ? ` · ${m.note}` : ""}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className="font-mono font-black px-2.5 py-1 tabular"
+                    style={{
+                      background:
+                        dayInfo.isComplete || dayInfo.isNearEnd
+                          ? "var(--nb-red)"
+                          : isCriticalCat
+                            ? "var(--nb-yellow)"
+                            : "var(--nb-surface)",
+                      color:
+                        !isCriticalCat &&
+                        !dayInfo.isComplete &&
+                        !dayInfo.isNearEnd
+                          ? "var(--nb-ink)"
+                          : "#111",
+                      border: "2px solid var(--nb-border)",
+                    }}
+                  >
+                    {dayInfo.label}
+                    {dayInfo.isNearEnd ? " (ครบวันนี้)" : ""}
+                    {dayInfo.isComplete ? " (เกินแผน)" : ""}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => startEdit(m)}
+                    className="nb-btn px-2 py-1 font-bold inline-flex items-center gap-1"
+                    style={{ background: "var(--nb-surface)" }}
+                    title="แก้ไขยา / Plan วัน"
+                  >
+                    <Pencil className="w-3 h-3" /> แก้ไข
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleActive(m.id)}
+                    className="nb-btn px-2 py-1 font-bold"
+                    style={{ background: "var(--nb-surface)" }}
+                  >
+                    {m.isActive ? "Off ยา" : "เปิดใช้"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => removeMed(m.id)}
+                    className="nb-btn p-1"
+                    style={{ background: "var(--nb-surface)" }}
+                    title="ลบยานี้"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

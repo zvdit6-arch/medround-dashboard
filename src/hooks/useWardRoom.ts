@@ -1,0 +1,402 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { PatientCase, TeamConfig, WardRoom } from "@/types/clinical";
+import { createSeedCases } from "@/lib/seed-data";
+import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
+import { DEFAULT_TEAMS, sortCasesByBed } from "@/lib/clinical-utils";
+
+const SESSION_KEY = "medround_session_v1";
+const LOCAL_CASES_PREFIX = "medround_cases_v1_";
+const LOCAL_TEAMS_PREFIX = "medround_teams_v1_";
+
+interface SavedSession {
+  room: WardRoom;
+  nickname: string;
+}
+
+interface DbPatientRow {
+  id: string;
+  room_id: string;
+  bed_number: string;
+  ward: string;
+  team: PatientCase["team"];
+  alias: string;
+  age: number | null;
+  sex: "M" | "F";
+  admit_date: string;
+  acuity: PatientCase["acuity"];
+  owner_name: string;
+  is_archived: boolean;
+  data: Partial<PatientCase>;
+  updated_by: string;
+  updated_at: string;
+}
+
+function rowToPatientCase(row: DbPatientRow): PatientCase {
+  const d = row.data || {};
+  return {
+    id: row.id,
+    roomId: row.room_id,
+    bedNumber: row.bed_number,
+    ward: row.ward || "",
+    team: row.team || "A",
+    hn: d.hn || "",
+    alias: row.alias,
+    age: row.age ?? 0,
+    sex: row.sex || "M",
+    admitDate: row.admit_date,
+    underlying: d.underlying || "",
+    diagnosis: d.diagnosis || "",
+    codeStatus: d.codeStatus || "full_code",
+    allergies: d.allergies || "NKDA",
+    acuity: row.acuity || "stable",
+    ownerName: row.owner_name || "",
+    isArchived: row.is_archived ?? false,
+    admissionHistory: d.admissionHistory || {
+      cc: "",
+      pi: "",
+      pastHistory: "",
+      homeMeds: "",
+      socialHistory: "",
+      admissionPE: {
+        ga: "",
+        vitals: "",
+        heent: "",
+        heart: "",
+        lungs: "",
+        abdomen: "",
+        extremities: "",
+        neuro: "",
+      },
+      initialWorkup: "",
+    },
+    problems: d.problems || [],
+    medications: d.medications || [],
+    dailyProgress: d.dailyProgress || [],
+    labs: d.labs || [],
+    todos: d.todos || [],
+    updatedBy: row.updated_by || "",
+    updatedAt: row.updated_at || new Date().toISOString(),
+  };
+}
+
+function patientCaseToRow(c: PatientCase) {
+  return {
+    id: c.id,
+    room_id: c.roomId,
+    bed_number: c.bedNumber,
+    ward: c.ward,
+    team: c.team,
+    alias: c.alias,
+    age: c.age,
+    sex: c.sex,
+    admit_date: c.admitDate,
+    acuity: c.acuity,
+    owner_name: c.ownerName,
+    is_archived: c.isArchived,
+    data: {
+      hn: c.hn || "",
+      underlying: c.underlying,
+      diagnosis: c.diagnosis,
+      codeStatus: c.codeStatus,
+      allergies: c.allergies,
+      admissionHistory: c.admissionHistory,
+      problems: c.problems,
+      medications: c.medications,
+      dailyProgress: c.dailyProgress,
+      labs: c.labs,
+      todos: c.todos,
+    },
+    updated_by: c.updatedBy,
+    updated_at: c.updatedAt,
+  };
+}
+
+export function useWardRoom() {
+  const [room, setRoom] = useState<WardRoom | null>(null);
+  const [nickname, setNickname] = useState<string>("");
+  const [cases, setCases] = useState<PatientCase[]>([]);
+  const [teams, setTeams] = useState<TeamConfig[]>(DEFAULT_TEAMS);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [syncStatus, setSyncStatus] = useState<"cloud" | "local" | "syncing">("local");
+
+  // Load room-specific custom teams
+  useEffect(() => {
+    if (!room) {
+      setTeams(DEFAULT_TEAMS);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(`${LOCAL_TEAMS_PREFIX}${room.code}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as TeamConfig[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setTeams(parsed);
+          return;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    setTeams(DEFAULT_TEAMS);
+  }, [room]);
+
+  const updateTeams = useCallback(
+    (nextTeams: TeamConfig[]) => {
+      if (nextTeams.length === 0) return;
+      setTeams(nextTeams);
+      if (room) {
+        try {
+          localStorage.setItem(
+            `${LOCAL_TEAMS_PREFIX}${room.code}`,
+            JSON.stringify(nextTeams)
+          );
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [room]
+  );
+
+  // Restore saved session on mount
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as SavedSession;
+        if (parsed.room && parsed.nickname) {
+          setRoom(parsed.room);
+          setNickname(parsed.nickname);
+        }
+      }
+    } catch {
+      // ignore corrupted session
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Load & subscribe to room cases
+  useEffect(() => {
+    if (!room) {
+      setCases([]);
+      return;
+    }
+
+    if (room.mode === "cloud" && isSupabaseConfigured()) {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+
+      setSyncStatus("syncing");
+      let cancelled = false;
+
+      supabase
+        .from("patients")
+        .select("*")
+        .eq("room_id", room.id)
+        .then(({ data, error }) => {
+          if (cancelled) return;
+          if (!error && data) {
+            setCases(sortCasesByBed((data as DbPatientRow[]).map(rowToPatientCase)));
+          }
+          setSyncStatus("cloud");
+        });
+
+      const channel = supabase
+        .channel(`room-patients-${room.id}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "patients",
+            filter: `room_id=eq.${room.id}`,
+          },
+          (payload) => {
+            if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+              const incoming = rowToPatientCase(payload.new as DbPatientRow);
+              setCases((prev) => {
+                const exists = prev.some((c) => c.id === incoming.id);
+                const next = exists
+                  ? prev.map((c) => (c.id === incoming.id ? incoming : c))
+                  : [...prev, incoming];
+                return sortCasesByBed(next);
+              });
+            } else if (payload.eventType === "DELETE") {
+              const oldId = (payload.old as { id?: string })?.id;
+              if (oldId) {
+                setCases((prev) => prev.filter((c) => c.id !== oldId));
+              }
+            }
+          }
+        )
+        .subscribe();
+
+      return () => {
+        cancelled = true;
+        supabase.removeChannel(channel);
+      };
+    }
+
+    // Local / Demo Mode
+    setSyncStatus("local");
+    try {
+      const storageKey = `${LOCAL_CASES_PREFIX}${room.code}`;
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        setCases(sortCasesByBed(JSON.parse(raw) as PatientCase[]));
+      } else {
+        const seeded = sortCasesByBed(createSeedCases(room.id));
+        localStorage.setItem(storageKey, JSON.stringify(seeded));
+        setCases(seeded);
+      }
+    } catch {
+      setCases(sortCasesByBed(createSeedCases(room.id)));
+    }
+  }, [room]);
+
+  const persistLocal = useCallback(
+    (nextCases: PatientCase[]) => {
+      if (!room) return;
+      try {
+        localStorage.setItem(
+          `${LOCAL_CASES_PREFIX}${room.code}`,
+          JSON.stringify(nextCases)
+        );
+      } catch {
+        // ignore quota errors
+      }
+    },
+    [room]
+  );
+
+  const enterRoom = useCallback((nextRoom: WardRoom, nextNickname: string) => {
+    setRoom(nextRoom);
+    setNickname(nextNickname);
+    try {
+      localStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({ room: nextRoom, nickname: nextNickname })
+      );
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const enterDemoWard = useCallback((nextNickname: string) => {
+    const demoRoom: WardRoom = {
+      id: "local-MED-4M",
+      code: "MED-4M",
+      name: "อายุรกรรมชาย 4 (Demo Ward)",
+      mode: "local",
+    };
+    enterRoom(demoRoom, nextNickname.trim() || "นศพ.ดิว");
+  }, [enterRoom]);
+
+  const leaveRoom = useCallback(() => {
+    setRoom(null);
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const addCase = useCallback(
+    async (newCase: PatientCase) => {
+      const withMeta: PatientCase = {
+        ...newCase,
+        roomId: room?.id || newCase.roomId,
+        updatedBy: nickname || newCase.ownerName,
+        updatedAt: new Date().toISOString(),
+      };
+
+      setCases((prev) => {
+        const next = sortCasesByBed([...prev, withMeta]);
+        if (room?.mode !== "cloud") persistLocal(next);
+        return next;
+      });
+
+      if (room?.mode === "cloud") {
+        const supabase = getSupabaseClient();
+        if (supabase) {
+          await supabase.from("patients").insert(patientCaseToRow(withMeta));
+        }
+      }
+    },
+    [room, nickname, persistLocal]
+  );
+
+  const updateCase = useCallback(
+    async (updated: PatientCase) => {
+      const withMeta: PatientCase = {
+        ...updated,
+        updatedBy: nickname || updated.updatedBy,
+        updatedAt: new Date().toISOString(),
+      };
+
+      setCases((prev) => {
+        const next = sortCasesByBed(
+          prev.map((c) => (c.id === withMeta.id ? withMeta : c))
+        );
+        if (room?.mode !== "cloud") persistLocal(next);
+        return next;
+      });
+
+      if (room?.mode === "cloud") {
+        const supabase = getSupabaseClient();
+        if (supabase) {
+          await supabase
+            .from("patients")
+            .upsert(patientCaseToRow(withMeta), { onConflict: "id" });
+        }
+      }
+    },
+    [room, nickname, persistLocal]
+  );
+
+  const deleteCase = useCallback(
+    async (id: string) => {
+      setCases((prev) => {
+        const next = prev.filter((c) => c.id !== id);
+        if (room?.mode !== "cloud") persistLocal(next);
+        return next;
+      });
+
+      if (room?.mode === "cloud") {
+        const supabase = getSupabaseClient();
+        if (supabase) {
+          await supabase.from("patients").delete().eq("id", id);
+        }
+      }
+    },
+    [room, persistLocal]
+  );
+
+  const resetDemoData = useCallback(() => {
+    if (!room || room.mode === "cloud") return;
+    const seeded = sortCasesByBed(createSeedCases(room.id));
+    setCases(seeded);
+    persistLocal(seeded);
+  }, [room, persistLocal]);
+
+  return {
+    room,
+    nickname,
+    cases,
+    teams,
+    loading,
+    syncStatus,
+    supabaseReady: isSupabaseConfigured(),
+    enterRoom,
+    enterDemoWard,
+    leaveRoom,
+    addCase,
+    updateCase,
+    deleteCase,
+    updateTeams,
+    resetDemoData,
+  };
+}
