@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PatientCase, TeamConfig, WardRoom } from "@/types/clinical";
 import { createSeedCases } from "@/lib/seed-data";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
@@ -126,6 +126,18 @@ export function useWardRoom() {
   const [syncStatus, setSyncStatus] = useState<"cloud" | "local" | "syncing">("local");
   const [syncError, setSyncError] = useState<string | null>(null);
 
+  // Debounce & Realtime echo-suppression refs (prevents typing stutter/cursor jump)
+  const pendingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
+    new Map()
+  );
+  const pendingPayloadsRef = useRef<Map<string, PatientCase>>(new Map());
+  const localMutationAtRef = useRef<Map<string, number>>(new Map());
+  const nicknameRef = useRef<string>("");
+
+  useEffect(() => {
+    nicknameRef.current = nickname;
+  }, [nickname]);
+
   // Load room-specific custom teams
   useEffect(() => {
     if (!room) {
@@ -222,9 +234,32 @@ export function useWardRoom() {
           (payload) => {
             if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
               const incoming = rowToPatientCase(payload.new as DbPatientRow);
+
+              // Ignore Realtime echo while user is actively typing on this case
+              if (pendingTimersRef.current.has(incoming.id)) {
+                return;
+              }
+              const lastLocalAt =
+                localMutationAtRef.current.get(incoming.id) || 0;
+              if (
+                Date.now() - lastLocalAt < 2000 &&
+                incoming.updatedBy === nicknameRef.current
+              ) {
+                return;
+              }
+
               setCases((prev) => {
-                const exists = prev.some((c) => c.id === incoming.id);
-                const next = exists
+                const existing = prev.find((c) => c.id === incoming.id);
+                if (
+                  existing &&
+                  existing.updatedAt &&
+                  incoming.updatedAt &&
+                  new Date(incoming.updatedAt).getTime() <
+                    new Date(existing.updatedAt).getTime()
+                ) {
+                  return prev;
+                }
+                const next = existing
                   ? prev.map((c) => (c.id === incoming.id ? incoming : c))
                   : [...prev, incoming];
                 return sortCasesByBed(next);
@@ -241,6 +276,18 @@ export function useWardRoom() {
 
       return () => {
         cancelled = true;
+        // Flush any pending debounced saves before unsubscribing
+        pendingTimersRef.current.forEach((timer, id) => {
+          clearTimeout(timer);
+          const pendingCase = pendingPayloadsRef.current.get(id);
+          if (pendingCase) {
+            supabase
+              .from("patients")
+              .upsert(patientCaseToRow(pendingCase), { onConflict: "id" });
+          }
+        });
+        pendingTimersRef.current.clear();
+        pendingPayloadsRef.current.clear();
         supabase.removeChannel(channel);
       };
     }
@@ -360,6 +407,8 @@ export function useWardRoom() {
       };
 
       setSyncError(null);
+      localMutationAtRef.current.set(withMeta.id, Date.now());
+
       setCases((prev) => {
         const next = sortCasesByBed(
           prev.map((c) => (c.id === withMeta.id ? withMeta : c))
@@ -371,13 +420,27 @@ export function useWardRoom() {
       if (room?.mode === "cloud") {
         const supabase = getSupabaseClient();
         if (supabase) {
-          const { error } = await supabase
-            .from("patients")
-            .upsert(patientCaseToRow(withMeta), { onConflict: "id" });
-          if (error) {
-            setSyncError(`อัปเดตไม่สำเร็จ: ${error.message}`);
-            return false;
-          }
+          // Debounce cloud upsert per patient so fast typing never stutters
+          const existingTimer = pendingTimersRef.current.get(withMeta.id);
+          if (existingTimer) clearTimeout(existingTimer);
+          pendingPayloadsRef.current.set(withMeta.id, withMeta);
+
+          const timer = setTimeout(async () => {
+            pendingTimersRef.current.delete(withMeta.id);
+            const latest = pendingPayloadsRef.current.get(withMeta.id);
+            pendingPayloadsRef.current.delete(withMeta.id);
+            if (!latest) return;
+
+            localMutationAtRef.current.set(latest.id, Date.now());
+            const { error } = await supabase
+              .from("patients")
+              .upsert(patientCaseToRow(latest), { onConflict: "id" });
+            if (error) {
+              setSyncError(`อัปเดตไม่สำเร็จ: ${error.message}`);
+            }
+          }, 450);
+
+          pendingTimersRef.current.set(withMeta.id, timer);
         }
       }
       return true;
