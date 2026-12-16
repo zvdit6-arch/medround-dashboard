@@ -12,6 +12,7 @@ import {
   Share2,
   Sun,
   Table2,
+  Trash2,
 } from "lucide-react";
 import { WardRoom } from "@/types/clinical";
 
@@ -23,12 +24,14 @@ interface TopBarProps {
   syncStatus: "cloud" | "local" | "syncing";
   activeView: WorkspaceView;
   nightMode: boolean;
+  trashCount: number;
   onChangeView: (view: WorkspaceView) => void;
   onToggleNight: () => void;
   onOpenHandover: () => void;
   onPrintWardTable: () => void;
   onOpenNewCase: () => void;
   onOpenTeamSettings: () => void;
+  onOpenTrash: () => void;
   onCopyInvite: () => void;
   onLeaveRoom: () => void;
 }
@@ -39,12 +42,14 @@ export function TopBar({
   syncStatus,
   activeView,
   nightMode,
+  trashCount,
   onChangeView,
   onToggleNight,
   onOpenHandover,
   onPrintWardTable,
   onOpenNewCase,
   onOpenTeamSettings,
+  onOpenTrash,
   onCopyInvite,
   onLeaveRoom,
 }: TopBarProps) {
@@ -221,6 +226,20 @@ export function TopBar({
         >
           <Plus className="w-3.5 h-3.5" />
           <span>เคสใหม่</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenTrash}
+          title="ถังขยะ (เคสที่เผลอลบ)"
+          className="nb-btn px-2 py-1.5 inline-flex items-center gap-1"
+          style={{
+            background: trashCount > 0 ? "var(--nb-red)" : "var(--nb-surface)",
+            color: trashCount > 0 ? "#111" : "var(--nb-ink)",
+          }}
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          {trashCount > 0 && <span className="font-mono font-black">{trashCount}</span>}
         </button>
 
         <button

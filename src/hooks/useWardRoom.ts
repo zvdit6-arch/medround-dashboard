@@ -54,6 +54,7 @@ function rowToPatientCase(row: DbPatientRow): PatientCase {
     acuity: row.acuity || "stable",
     ownerName: row.owner_name || "",
     isArchived: row.is_archived ?? false,
+    deletedAt: d.deletedAt || undefined,
     admissionHistory: d.admissionHistory || {
       cc: "",
       pi: "",
@@ -98,6 +99,7 @@ function patientCaseToRow(c: PatientCase) {
     is_archived: c.isArchived,
     data: {
       hn: c.hn || "",
+      deletedAt: c.deletedAt || "",
       underlying: c.underlying,
       diagnosis: c.diagnosis,
       codeStatus: c.codeStatus,
@@ -383,7 +385,31 @@ export function useWardRoom() {
     [room, nickname, persistLocal]
   );
 
-  const deleteCase = useCallback(
+  const moveToTrash = useCallback(
+    async (id: string): Promise<boolean> => {
+      const target = cases.find((c) => c.id === id);
+      if (!target) return false;
+      return updateCase({
+        ...target,
+        deletedAt: new Date().toISOString(),
+      });
+    },
+    [cases, updateCase]
+  );
+
+  const restoreFromTrash = useCallback(
+    async (id: string): Promise<boolean> => {
+      const target = cases.find((c) => c.id === id);
+      if (!target) return false;
+      return updateCase({
+        ...target,
+        deletedAt: undefined,
+      });
+    },
+    [cases, updateCase]
+  );
+
+  const permanentlyDeleteCase = useCallback(
     async (id: string): Promise<boolean> => {
       setSyncError(null);
       setCases((prev) => {
@@ -400,15 +426,40 @@ export function useWardRoom() {
             .delete()
             .eq("id", id);
           if (error) {
-            setSyncError(`ลบไม่สำเร็จ: ${error.message}`);
+            setSyncError(`ลบถาวรไม่สำเร็จ: ${error.message}`);
             return false;
           }
         }
       }
       return true;
     },
-    [room, nickname, persistLocal]
+    [room, persistLocal]
   );
+
+  const emptyTrash = useCallback(async () => {
+    const trashedIds = cases.filter((c) => Boolean(c.deletedAt)).map((c) => c.id);
+    if (trashedIds.length === 0) return;
+
+    setSyncError(null);
+    setCases((prev) => {
+      const next = prev.filter((c) => !c.deletedAt);
+      if (room?.mode !== "cloud") persistLocal(next);
+      return next;
+    });
+
+    if (room?.mode === "cloud") {
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("patients")
+          .delete()
+          .in("id", trashedIds);
+        if (error) {
+          setSyncError(`ล้างถังขยะไม่สำเร็จ: ${error.message}`);
+        }
+      }
+    }
+  }, [cases, room, persistLocal]);
 
   const resetDemoData = useCallback(() => {
     if (!room || room.mode === "cloud") return;
@@ -431,7 +482,10 @@ export function useWardRoom() {
     leaveRoom,
     addCase,
     updateCase,
-    deleteCase,
+    moveToTrash,
+    restoreFromTrash,
+    permanentlyDeleteCase,
+    emptyTrash,
     updateTeams,
     resetDemoData,
   };

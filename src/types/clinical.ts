@@ -154,6 +154,7 @@ export interface PatientCase {
   acuity: AcuityLevel;
   ownerName: string;
   isArchived: boolean;
+  deletedAt?: string;
   admissionHistory: AdmissionHistory;
   problems: ProblemItem[];
   medications: MedicationItem[];

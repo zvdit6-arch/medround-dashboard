@@ -13,6 +13,7 @@ import { WardTableView } from "@/components/WardTableView";
 import { NewCaseModal } from "@/components/NewCaseModal";
 import { HandoverModal } from "@/components/HandoverModal";
 import { TeamSettingsModal } from "@/components/TeamSettingsModal";
+import { TrashModal } from "@/components/TrashModal";
 import { PrintViews } from "@/components/PrintViews";
 
 export default function HomePage() {
@@ -30,7 +31,10 @@ export default function HomePage() {
     leaveRoom,
     addCase,
     updateCase,
-    deleteCase,
+    moveToTrash,
+    restoreFromTrash,
+    permanentlyDeleteCase,
+    emptyTrash,
     updateTeams,
   } = useWardRoom();
 
@@ -48,6 +52,7 @@ export default function HomePage() {
   const [showNewCase, setShowNewCase] = useState(false);
   const [showHandover, setShowHandover] = useState(false);
   const [showTeamSettings, setShowTeamSettings] = useState(false);
+  const [showTrash, setShowTrash] = useState(false);
   const [printMode, setPrintMode] = useState<"single" | "ward">("ward");
   const [toast, setToast] = useState<string | null>(null);
 
@@ -100,11 +105,14 @@ export default function HomePage() {
     }
   }
 
+  const visibleCases = cases.filter((c) => !c.deletedAt);
+  const trashedCases = cases.filter((c) => Boolean(c.deletedAt));
+
   // Ensure a valid selected case when in Split View
   const selectedCase =
-    cases.find((c) => c.id === selectedId) ||
-    cases.find((c) => !c.isArchived) ||
-    cases[0] ||
+    visibleCases.find((c) => c.id === selectedId) ||
+    visibleCases.find((c) => !c.isArchived) ||
+    visibleCases[0] ||
     null;
 
   function openBedInSplit(id: string) {
@@ -174,12 +182,14 @@ export default function HomePage() {
         syncStatus={syncStatus}
         activeView={activeView}
         nightMode={nightMode}
+        trashCount={trashedCases.length}
         onChangeView={setActiveView}
         onToggleNight={toggleNightMode}
         onOpenHandover={() => setShowHandover(true)}
         onPrintWardTable={() => triggerPrint("ward")}
         onOpenNewCase={() => setShowNewCase(true)}
         onOpenTeamSettings={() => setShowTeamSettings(true)}
+        onOpenTrash={() => setShowTrash(true)}
         onCopyInvite={handleCopyInvite}
         onLeaveRoom={leaveRoom}
       />
@@ -198,7 +208,7 @@ export default function HomePage() {
 
       {activeView === "overview" && (
         <WardOverviewView
-          cases={cases}
+          cases={visibleCases}
           teams={teams}
           nickname={nickname}
           teamFilter={teamFilter}
@@ -216,7 +226,7 @@ export default function HomePage() {
       {activeView === "split" && (
         <main className="no-print flex-1 grid grid-cols-1 lg:grid-cols-12 min-w-0">
           <CaseSidebar
-            cases={cases}
+            cases={visibleCases}
             teams={teams}
             selectedId={selectedCase?.id || null}
             teamFilter={teamFilter}
@@ -235,8 +245,8 @@ export default function HomePage() {
             onChangeTab={setActiveTab}
             onUpdate={updateCase}
             onDelete={(id) => {
-              deleteCase(id);
-              showToast("ลบเคสออกจากวอร์ดแล้ว");
+              moveToTrash(id);
+              showToast("ย้ายเคสไปที่ถังขยะแล้ว (กู้คืนได้จากปุ่มถังขยะด้านบน)");
             }}
             onCopyCase={handleCopyCase}
             onPrintCase={(pt) => triggerPrint("single", pt)}
@@ -246,7 +256,7 @@ export default function HomePage() {
 
       {activeView === "table" && (
         <WardTableView
-          cases={cases}
+          cases={visibleCases}
           teams={teams}
           teamFilter={teamFilter}
           onChangeTeamFilter={setTeamFilter}
@@ -278,7 +288,7 @@ export default function HomePage() {
 
       {showHandover && (
         <HandoverModal
-          cases={cases}
+          cases={visibleCases}
           teams={teams}
           roomName={room.name}
           nickname={nickname}
@@ -290,9 +300,29 @@ export default function HomePage() {
       {showTeamSettings && (
         <TeamSettingsModal
           teams={teams}
-          cases={cases}
+          cases={visibleCases}
           onSaveTeams={handleSaveTeams}
           onClose={() => setShowTeamSettings(false)}
+        />
+      )}
+
+      {showTrash && (
+        <TrashModal
+          trashedCases={trashedCases}
+          teams={teams}
+          onRestore={(id) => {
+            restoreFromTrash(id);
+            showToast("กู้คืนเคสกลับเข้าวอร์ดแล้ว");
+          }}
+          onPermanentDelete={(id) => {
+            permanentlyDeleteCase(id);
+            showToast("ลบเคสถาวรแล้ว");
+          }}
+          onEmptyTrash={() => {
+            emptyTrash();
+            showToast("ล้างถังขยะทั้งหมดแล้ว");
+          }}
+          onClose={() => setShowTrash(false)}
         />
       )}
 
@@ -303,7 +333,7 @@ export default function HomePage() {
         teams={teams}
         teamFilter={teamFilter}
         singleCase={selectedCase}
-        cases={cases}
+        cases={visibleCases}
       />
 
       {/* Toast */}
