@@ -9,7 +9,7 @@ import {
   PatientCase,
   TeamConfig,
 } from "@/types/clinical";
-import { createId, todayISO } from "@/lib/clinical-utils";
+import { createId, createUUID, todayISO } from "@/lib/clinical-utils";
 import { parseClerkingText } from "@/lib/clerking-parser";
 
 interface NewCaseModalProps {
@@ -103,7 +103,7 @@ export function NewCaseModal({
 
     const now = new Date().toISOString();
     const newCase: PatientCase = {
-      id: createId("pt"),
+      id: createUUID(),
       roomId,
       bedNumber: bedNumber.trim(),
       ward: defaultWard,

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { PatientCase, TeamConfig, WardRoom } from "@/types/clinical";
 import { createSeedCases } from "@/lib/seed-data";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
-import { DEFAULT_TEAMS, sortCasesByBed } from "@/lib/clinical-utils";
+import { createUUID, DEFAULT_TEAMS, sortCasesByBed } from "@/lib/clinical-utils";
 
 const SESSION_KEY = "medround_session_v1";
 const LOCAL_CASES_PREFIX = "medround_cases_v1_";
@@ -122,6 +122,7 @@ export function useWardRoom() {
   const [teams, setTeams] = useState<TeamConfig[]>(DEFAULT_TEAMS);
   const [loading, setLoading] = useState<boolean>(true);
   const [syncStatus, setSyncStatus] = useState<"cloud" | "local" | "syncing">("local");
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   // Load room-specific custom teams
   useEffect(() => {
@@ -307,14 +308,23 @@ export function useWardRoom() {
   }, []);
 
   const addCase = useCallback(
-    async (newCase: PatientCase) => {
+    async (newCase: PatientCase): Promise<boolean> => {
+      const uuidRegex =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const safeId =
+        room?.mode === "cloud" && !uuidRegex.test(newCase.id)
+          ? createUUID()
+          : newCase.id;
+
       const withMeta: PatientCase = {
         ...newCase,
+        id: safeId,
         roomId: room?.id || newCase.roomId,
         updatedBy: nickname || newCase.ownerName,
         updatedAt: new Date().toISOString(),
       };
 
+      setSyncError(null);
       setCases((prev) => {
         const next = sortCasesByBed([...prev, withMeta]);
         if (room?.mode !== "cloud") persistLocal(next);
@@ -324,21 +334,30 @@ export function useWardRoom() {
       if (room?.mode === "cloud") {
         const supabase = getSupabaseClient();
         if (supabase) {
-          await supabase.from("patients").insert(patientCaseToRow(withMeta));
+          const { error } = await supabase
+            .from("patients")
+            .insert(patientCaseToRow(withMeta));
+          if (error) {
+            setSyncError(`บันทึกไม่สำเร็จ: ${error.message}`);
+            setCases((prev) => prev.filter((c) => c.id !== withMeta.id));
+            return false;
+          }
         }
       }
+      return true;
     },
     [room, nickname, persistLocal]
   );
 
   const updateCase = useCallback(
-    async (updated: PatientCase) => {
+    async (updated: PatientCase): Promise<boolean> => {
       const withMeta: PatientCase = {
         ...updated,
         updatedBy: nickname || updated.updatedBy,
         updatedAt: new Date().toISOString(),
       };
 
+      setSyncError(null);
       setCases((prev) => {
         const next = sortCasesByBed(
           prev.map((c) => (c.id === withMeta.id ? withMeta : c))
@@ -350,17 +369,23 @@ export function useWardRoom() {
       if (room?.mode === "cloud") {
         const supabase = getSupabaseClient();
         if (supabase) {
-          await supabase
+          const { error } = await supabase
             .from("patients")
             .upsert(patientCaseToRow(withMeta), { onConflict: "id" });
+          if (error) {
+            setSyncError(`อัปเดตไม่สำเร็จ: ${error.message}`);
+            return false;
+          }
         }
       }
+      return true;
     },
     [room, nickname, persistLocal]
   );
 
   const deleteCase = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<boolean> => {
+      setSyncError(null);
       setCases((prev) => {
         const next = prev.filter((c) => c.id !== id);
         if (room?.mode !== "cloud") persistLocal(next);
@@ -370,11 +395,19 @@ export function useWardRoom() {
       if (room?.mode === "cloud") {
         const supabase = getSupabaseClient();
         if (supabase) {
-          await supabase.from("patients").delete().eq("id", id);
+          const { error } = await supabase
+            .from("patients")
+            .delete()
+            .eq("id", id);
+          if (error) {
+            setSyncError(`ลบไม่สำเร็จ: ${error.message}`);
+            return false;
+          }
         }
       }
+      return true;
     },
-    [room, persistLocal]
+    [room, nickname, persistLocal]
   );
 
   const resetDemoData = useCallback(() => {
@@ -391,6 +424,7 @@ export function useWardRoom() {
     teams,
     loading,
     syncStatus,
+    syncError,
     supabaseReady: isSupabaseConfigured(),
     enterRoom,
     enterDemoWard,

@@ -23,6 +23,7 @@ export default function HomePage() {
     teams,
     loading,
     syncStatus,
+    syncError,
     supabaseReady,
     enterRoom,
     enterDemoWard,
@@ -182,6 +183,18 @@ export default function HomePage() {
         onCopyInvite={handleCopyInvite}
         onLeaveRoom={leaveRoom}
       />
+
+      {syncError && (
+        <div
+          className="no-print px-4 py-2 text-xs font-black ink-on-color text-center"
+          style={{
+            background: "var(--nb-red)",
+            borderBottom: "2px solid var(--nb-border)",
+          }}
+        >
+          ⚠️ {syncError}
+        </div>
+      )}
 
       {activeView === "overview" && (
         <WardOverviewView
