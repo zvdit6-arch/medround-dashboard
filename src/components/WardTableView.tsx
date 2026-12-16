@@ -219,6 +219,11 @@ export function WardTableView({
                           Allergy: {c.allergies}
                         </div>
                       )}
+                      {c.advanceCarePlan && (
+                        <div className="text-[11px] font-black">
+                          ACP: {c.advanceCarePlan}
+                        </div>
+                      )}
                     </td>
 
                     <td

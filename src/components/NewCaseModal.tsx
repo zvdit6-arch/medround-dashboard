@@ -52,6 +52,7 @@ export function NewCaseModal({
   const [admitDate, setAdmitDate] = useState(todayISO());
   const [acuity, setAcuity] = useState<AcuityLevel>("stable");
   const [codeStatus, setCodeStatus] = useState<CodeStatus>("full_code");
+  const [advanceCarePlan, setAdvanceCarePlan] = useState("");
   const [allergies, setAllergies] = useState("NKDA");
   const [ownerName, setOwnerName] = useState(defaultOwner);
   const [underlying, setUnderlying] = useState("");
@@ -76,6 +77,7 @@ export function NewCaseModal({
     if (parsed.underlying) setUnderlying(parsed.underlying);
     if (parsed.diagnosis) setDiagnosis(parsed.diagnosis);
     if (parsed.allergies) setAllergies(parsed.allergies);
+    if (parsed.advanceCarePlan) setAdvanceCarePlan(parsed.advanceCarePlan);
     if (parsed.admissionHistory.cc) setCc(parsed.admissionHistory.cc);
     if (parsed.admissionHistory.pi) setPi(parsed.admissionHistory.pi);
     if (parsed.admissionHistory.pastHistory)
@@ -114,6 +116,7 @@ export function NewCaseModal({
       underlying: underlying.trim(),
       diagnosis: diagnosis.trim(),
       codeStatus,
+      advanceCarePlan: advanceCarePlan.trim() || undefined,
       allergies: allergies.trim() || "NKDA",
       acuity,
       ownerName: ownerName.trim() || defaultOwner,
@@ -368,14 +371,27 @@ export function NewCaseModal({
             </div>
           </div>
 
-          <div>
-            <label className="block font-black mb-1">Underlying Diseases (U/D)</label>
-            <input
-              className="nb-input"
-              value={underlying}
-              onChange={(e) => setUnderlying(e.target.value)}
-              placeholder="เช่น DM type 2, HTN, CKD stage 3"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-black mb-1">Underlying Diseases (U/D)</label>
+              <input
+                className="nb-input"
+                value={underlying}
+                onChange={(e) => setUnderlying(e.target.value)}
+                placeholder="เช่น DM type 2, HTN, CKD stage 3"
+              />
+            </div>
+            <div>
+              <label className="block font-black mb-1">
+                Advance Care Plan (ACP)
+              </label>
+              <input
+                className="nb-input"
+                value={advanceCarePlan}
+                onChange={(e) => setAdvanceCarePlan(e.target.value)}
+                placeholder="เช่น No CPR / No ETT / ญาติรับทราบ (ลูกสาว)"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -32,6 +32,9 @@ export function EditCaseModal({
   const [admitDate, setAdmitDate] = useState(patient.admitDate);
   const [acuity, setAcuity] = useState<AcuityLevel>(patient.acuity);
   const [codeStatus, setCodeStatus] = useState<CodeStatus>(patient.codeStatus);
+  const [advanceCarePlan, setAdvanceCarePlan] = useState(
+    patient.advanceCarePlan || ""
+  );
   const [allergies, setAllergies] = useState(patient.allergies);
   const [ownerName, setOwnerName] = useState(patient.ownerName);
   const [underlying, setUnderlying] = useState(patient.underlying);
@@ -53,6 +56,7 @@ export function EditCaseModal({
       admitDate,
       acuity,
       codeStatus,
+      advanceCarePlan: advanceCarePlan.trim() || undefined,
       allergies: allergies.trim() || "NKDA",
       ownerName: ownerName.trim(),
       underlying: underlying.trim(),
@@ -217,6 +221,18 @@ export function EditCaseModal({
                 onChange={(e) => setWard(e.target.value)}
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block font-black mb-1">
+              Advance Care Plan (ACP)
+            </label>
+            <input
+              className="nb-input font-semibold"
+              value={advanceCarePlan}
+              onChange={(e) => setAdvanceCarePlan(e.target.value)}
+              placeholder="เช่น No CPR, No ETT, No inotrope, Family meeting 16 ธ.ค. (ลูกสาวตัดสินใจ)"
+            />
           </div>
 
           <div>

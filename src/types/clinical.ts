@@ -149,6 +149,7 @@ export interface PatientCase {
   underlying: string;
   diagnosis: string;
   codeStatus: CodeStatus;
+  advanceCarePlan?: string;
   allergies: string;
   acuity: AcuityLevel;
   ownerName: string;

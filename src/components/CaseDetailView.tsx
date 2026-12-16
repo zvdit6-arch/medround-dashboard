@@ -270,6 +270,18 @@ export function CaseDetailView({
               <span>·</span>
               <span>เจ้าของเคส: {patient.ownerName}</span>
             </div>
+            {patient.advanceCarePlan && (
+              <div
+                className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 mt-1 ink-on-color"
+                style={{
+                  background: "var(--nb-amber)",
+                  border: "1.5px solid #111",
+                }}
+              >
+                <span className="font-mono font-black">ACP:</span>
+                <span>{patient.advanceCarePlan}</span>
+              </div>
+            )}
           </div>
 
           {/* Section Tabs */}

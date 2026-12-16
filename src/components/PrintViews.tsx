@@ -49,6 +49,12 @@ export function PrintViews({
             <div>
               U/D: {c.underlying || "—"} | {CODE_STATUS_LABELS[c.codeStatus]} |
               Allergy: <strong>{c.allergies || "NKDA"}</strong>
+              {c.advanceCarePlan ? (
+                <>
+                  {" "}
+                  | ACP: <strong>{c.advanceCarePlan}</strong>
+                </>
+              ) : null}
             </div>
           </div>
           <div className="text-right font-mono text-[11px]">
@@ -205,6 +211,11 @@ export function PrintViews({
                   <div>U/D: {c.underlying || "-"}</div>
                   {c.allergies && c.allergies !== "NKDA" && (
                     <div>Allergy: {c.allergies}</div>
+                  )}
+                  {c.advanceCarePlan && (
+                    <div>
+                      <strong>ACP:</strong> {c.advanceCarePlan}
+                    </div>
                   )}
                 </td>
                 <td>

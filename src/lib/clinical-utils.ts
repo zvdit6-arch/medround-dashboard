@@ -203,6 +203,10 @@ export function formatCaseForLine(
     `• U/D: ${patient.underlying || "-"} | ${CODE_STATUS_LABELS[patient.codeStatus]} | Allergy: ${patient.allergies || "NKDA"}`,
   ];
 
+  if (patient.advanceCarePlan) {
+    lines.push(`• ACP: ${patient.advanceCarePlan}`);
+  }
+
   if (options.includeHistory && patient.admissionHistory.cc) {
     lines.push(`• CC: ${patient.admissionHistory.cc}`);
   }

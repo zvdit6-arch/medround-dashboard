@@ -89,6 +89,7 @@ export function AdmissionHistorySection({
       underlying: parsed.underlying || patient.underlying,
       diagnosis: parsed.diagnosis || patient.diagnosis,
       allergies: parsed.allergies || patient.allergies,
+      advanceCarePlan: parsed.advanceCarePlan || patient.advanceCarePlan,
       admissionHistory: nextH,
     });
     setDraft(nextH);

@@ -284,13 +284,24 @@ export function WardOverviewView({
                   </h3>
                   {c.allergies && c.allergies !== "NKDA" && (
                     <span
-                      className="inline-block text-[11px] font-black px-1.5 py-0.5 ink-on-color"
+                      className="inline-block text-[11px] font-black px-1.5 py-0.5 mr-1 ink-on-color"
                       style={{
                         background: "var(--nb-red)",
                         border: "1.5px solid #111",
                       }}
                     >
                       ALLERGY: {c.allergies}
+                    </span>
+                  )}
+                  {c.advanceCarePlan && (
+                    <span
+                      className="inline-block text-[11px] font-black px-1.5 py-0.5 ink-on-color"
+                      style={{
+                        background: "var(--nb-amber)",
+                        border: "1.5px solid #111",
+                      }}
+                    >
+                      ACP: {c.advanceCarePlan}
                     </span>
                   )}
                 </div>

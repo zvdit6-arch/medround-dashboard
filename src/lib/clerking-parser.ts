@@ -9,6 +9,7 @@ export interface ParsedClerkingResult {
   underlying?: string;
   diagnosis?: string;
   allergies?: string;
+  advanceCarePlan?: string;
   admissionHistory: Omit<Partial<AdmissionHistory>, "admissionPE"> & {
     admissionPE?: Partial<AdmissionPE>;
   };
@@ -26,6 +27,7 @@ type SectionKey =
   | "initialWorkup"
   | "diagnosis"
   | "allergies"
+  | "acp"
   | "plan";
 
 const SECTION_PATTERNS: { key: SectionKey; regex: RegExp }[] = [
@@ -63,6 +65,11 @@ const SECTION_PATTERNS: { key: SectionKey; regex: RegExp }[] = [
     key: "allergies",
     regex:
       /^(?:[-*•]\s*)?(?:allergy|allergies|drug\s*allergy|แพ้ยา|ประวัติแพ้ยา)\s*[:：\-]?\s*(.*)$/i,
+  },
+  {
+    key: "acp",
+    regex:
+      /^(?:[-*•]\s*)?(?:acp|advance[d]?\s*care\s*plan(?:ning)?)\s*[:：\-]?\s*(.*)$/i,
   },
   {
     key: "pe",
@@ -355,6 +362,12 @@ export function parseClerkingText(rawText: string): ParsedClerkingResult {
   if (allergies) {
     result.allergies = allergies.replace(/\n+/g, ", ");
     result.detectedFields.push("Allergy");
+  }
+
+  const acp = joinBucket("acp");
+  if (acp) {
+    result.advanceCarePlan = acp.replace(/\n+/g, ", ");
+    result.detectedFields.push("ACP");
   }
 
   const peRaw = joinBucket("pe");
