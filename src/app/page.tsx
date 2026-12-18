@@ -16,6 +16,7 @@ import { HandoverModal } from "@/components/HandoverModal";
 import { TeamSettingsModal } from "@/components/TeamSettingsModal";
 import { ArchivedModal } from "@/components/ArchivedModal";
 import { TrashModal } from "@/components/TrashModal";
+import { WardTodosModal } from "@/components/WardTodosModal";
 import { PrintViews } from "@/components/PrintViews";
 
 export default function HomePage() {
@@ -54,6 +55,7 @@ export default function HomePage() {
   const [showHandover, setShowHandover] = useState(false);
   const [showTeamSettings, setShowTeamSettings] = useState(false);
   const [showArchivedModal, setShowArchivedModal] = useState(false);
+  const [showWardTodos, setShowWardTodos] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
   const [printMode, setPrintMode] = useState<"single" | "ward">("ward");
   const [toast, setToast] = useState<string | null>(null);
@@ -111,6 +113,10 @@ export default function HomePage() {
   const activeCases = visibleCases.filter((c) => !c.isArchived);
   const archivedCases = visibleCases.filter((c) => c.isArchived);
   const trashedCases = cases.filter((c) => Boolean(c.deletedAt));
+  const pendingTodoCount = activeCases.reduce(
+    (sum, pt) => sum + pt.todos.filter((t) => !t.completed).length,
+    0
+  );
 
   // Ensure a valid selected case when in Split View (prefer active non-D/C cases)
   const selectedCase =
@@ -185,10 +191,12 @@ export default function HomePage() {
         syncStatus={syncStatus}
         activeView={activeView}
         nightMode={nightMode}
+        pendingTodoCount={pendingTodoCount}
         archivedCount={archivedCases.length}
         trashCount={trashedCases.length}
         onChangeView={setActiveView}
         onToggleNight={toggleNightMode}
+        onOpenWardTodos={() => setShowWardTodos(true)}
         onOpenHandover={() => setShowHandover(true)}
         onPrintWardTable={() => triggerPrint("ward")}
         onOpenNewCase={() => setShowNewCase(true)}
@@ -332,6 +340,29 @@ export default function HomePage() {
             showToast("ย้ายเคสไปที่ถังขยะแล้ว");
           }}
           onClose={() => setShowArchivedModal(false)}
+        />
+      )}
+
+      {showWardTodos && (
+        <WardTodosModal
+          activeCases={activeCases}
+          teams={teams}
+          nickname={nickname}
+          initialTeam={teamFilter}
+          onToggleTodo={(patient, todoId) => {
+            updateCase({
+              ...patient,
+              todos: patient.todos.map((t) =>
+                t.id === todoId ? { ...t, completed: !t.completed } : t
+              ),
+            });
+          }}
+          onOpenCase={(id) => {
+            setSelectedId(id);
+            setActiveView("split");
+            setActiveTab("todo");
+          }}
+          onClose={() => setShowWardTodos(false)}
         />
       )}
 

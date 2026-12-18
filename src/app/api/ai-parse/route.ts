@@ -1,0 +1,159 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getVerifiedRoomSession } from "@/lib/session";
+
+const SYSTEM_PROMPT = `You are a clinical rounding assistant for Thai internal medicine doctors/externs.
+Extract structured updates from the user's rough Thai/English clinical note (e.g., ward round note, lab dump, ER note) into STRICT JSON.
+NEVER invent clinical values that are not in the input text. Omit fields that are not mentioned.
+Preserve Thai medical phrasing naturally where appropriate.
+
+Return ONLY a valid JSON object matching this exact schema:
+{
+  "dailyProgress": {
+    "vitals": {
+      "temp": "string optional, e.g. 37.2",
+      "bp": "string optional, e.g. 110/70",
+      "pr": "string optional, e.g. 88",
+      "rr": "string optional, e.g. 20",
+      "spo2": "string optional, e.g. 98%",
+      "o2Support": "string optional, e.g. RA or NC 2L"
+    },
+    "io": {
+      "intake": "string optional number in mL",
+      "output": "string optional number in mL",
+      "net": "string optional e.g. +400 mL"
+    },
+    "subjective": "string optional",
+    "objective": "string optional",
+    "assessment": "string optional",
+    "plan": "string optional"
+  },
+  "newProblems": [
+    {
+      "title": "string",
+      "status": "active | improving | resolved",
+      "assessment": "string",
+      "plan": "string"
+    }
+  ],
+  "newMeds": [
+    {
+      "name": "string",
+      "dose": "string",
+      "route": "string e.g. IV, PO, SC, IV drip",
+      "frequency": "string e.g. q8h, OD, q12h",
+      "category": "antibiotic | vasopressor | steroid | anticoagulant | diuretic | insulin | other",
+      "plannedDays": "number optional",
+      "note": "string optional"
+    }
+  ],
+  "newLab": {
+    "hb": "string optional",
+    "hct": "string optional",
+    "wbc": "string optional e.g. 12.4k",
+    "plt": "string optional e.g. 190k",
+    "bun": "string optional",
+    "cr": "string optional",
+    "na": "string optional",
+    "k": "string optional",
+    "hco3": "string optional",
+    "inr": "string optional",
+    "lactate": "string optional",
+    "culture": "string optional",
+    "imaging": "string optional",
+    "other": "string optional"
+  },
+  "newTodos": [
+    {
+      "text": "string",
+      "category": "lab | imaging | consult | procedure | order | dc | other",
+      "dueTime": "string optional e.g. 18:00",
+      "urgent": "boolean"
+    }
+  ],
+  "notesAppend": "string optional for family/teaching/misc notes"
+}`;
+
+async function callGemini(apiKey: string, model: string, text: string) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: SYSTEM_PROMPT }],
+      },
+      contents: [
+        {
+          role: "user",
+          parts: [{ text }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: "application/json",
+      },
+    }),
+  });
+  return res;
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    // Protect endpoint behind verified room session in production
+    const session = await getVerifiedRoomSession();
+    if (!session && process.env.NODE_ENV === "production") {
+      return NextResponse.json(
+        { error: "กรุณาเข้าห้องสายก่อนใช้งาน AI" },
+        { status: 401 }
+      );
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          error:
+            "ยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน Vercel (ไปสร้างคีย์ฟรีที่ aistudio.google.com/apikey แล้วใส่ใน Vercel → Environment Variables → Redeploy)",
+        },
+        { status: 503 }
+      );
+    }
+
+    const body = await req.json();
+    const rawText = String(body.text || "").trim();
+    if (!rawText) {
+      return NextResponse.json(
+        { error: "กรุณาวางข้อความหรือโน้ตก่อนกดแยกข้อมูล" },
+        { status: 400 }
+      );
+    }
+
+    let res = await callGemini(apiKey, "gemini-2.5-flash", rawText);
+    if (!res.ok && (res.status === 404 || res.status === 400)) {
+      res = await callGemini(apiKey, "gemini-2.0-flash", rawText);
+    }
+
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      const msg =
+        errBody?.error?.message || `Gemini API error (HTTP ${res.status})`;
+      if (res.status === 429) {
+        return NextResponse.json(
+          { error: "โควต้า Gemini Free Tier เต็มชั่วคราว กรุณารอ ~1 นาทีแล้วลองใหม่" },
+          { status: 429 }
+        );
+      }
+      return NextResponse.json({ error: msg }, { status: 502 });
+    }
+
+    const data = await res.json();
+    const outputText =
+      data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    const parsed = JSON.parse(outputText);
+
+    return NextResponse.json({ parsed });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "AI parse error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

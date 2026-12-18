@@ -52,6 +52,7 @@ export function RoomGateModal({
           code: code.trim().toUpperCase(),
           name: name.trim(),
           pin: pin.trim(),
+          nickname: nickname.trim(),
         }),
       });
       const data = await res.json();

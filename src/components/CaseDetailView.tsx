@@ -8,6 +8,7 @@ import {
   Pencil,
   Printer,
   RotateCcw,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import {
@@ -30,6 +31,7 @@ import { LabsSection } from "@/components/sections/LabsSection";
 import { TodoSection } from "@/components/sections/TodoSection";
 import { NotesSection } from "@/components/sections/NotesSection";
 import { EditCaseModal } from "@/components/EditCaseModal";
+import { AiUpdateModal } from "@/components/AiUpdateModal";
 
 export type DetailTab =
   | "history"
@@ -71,6 +73,7 @@ export function CaseDetailView({
 }: CaseDetailViewProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editingPatient, setEditingPatient] = useState(false);
+  const [showAiModal, setShowAiModal] = useState(false);
 
   if (!patient) {
     return (
@@ -215,6 +218,14 @@ export function CaseDetailView({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setShowAiModal(true)}
+              className="nb-btn px-2.5 py-1 ink-on-color inline-flex items-center gap-1"
+              style={{ background: "var(--nb-team-c)" }}
+            >
+              <Sparkles className="w-3.5 h-3.5" /> AI อัปเดต
+            </button>
             <button
               type="button"
               onClick={() => setEditingPatient(true)}
@@ -386,6 +397,15 @@ export function CaseDetailView({
           teams={teams}
           onClose={() => setEditingPatient(false)}
           onSave={onUpdate}
+        />
+      )}
+
+      {showAiModal && (
+        <AiUpdateModal
+          patient={patient}
+          nickname={nickname}
+          onApply={onUpdate}
+          onClose={() => setShowAiModal(false)}
         />
       )}
     </section>

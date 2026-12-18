@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PatientCase, TeamConfig, WardRoom } from "@/types/clinical";
 import { createSeedCases } from "@/lib/seed-data";
-import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import { createUUID, DEFAULT_TEAMS, sortCasesByBed } from "@/lib/clinical-utils";
 
 const SESSION_KEY = "medround_session_v1";
@@ -128,7 +128,7 @@ export function useWardRoom() {
   const [syncStatus, setSyncStatus] = useState<"cloud" | "local" | "syncing">("local");
   const [syncError, setSyncError] = useState<string | null>(null);
 
-  // Debounce & Realtime echo-suppression refs (prevents typing stutter/cursor jump)
+  // Debounce & echo-suppression refs (prevents typing stutter/cursor jump)
   const pendingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map()
   );
@@ -140,12 +140,53 @@ export function useWardRoom() {
     nicknameRef.current = nickname;
   }, [nickname]);
 
-  // Load room-specific custom teams
+  // Restore saved session on mount (prefer verified HttpOnly server cookie for cloud rooms)
   useEffect(() => {
-    if (!room) {
-      setTeams(DEFAULT_TEAMS);
-      return;
+    let cancelled = false;
+    async function restore() {
+      try {
+        const res = await fetch("/api/rooms", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled && data.session && data.room) {
+            setRoom(data.room as WardRoom);
+            setNickname(data.session.nickname || "ผู้ใช้");
+            if (Array.isArray(data.teams) && data.teams.length > 0) {
+              setTeams(data.teams as TeamConfig[]);
+            }
+            setLoading(false);
+            return;
+          }
+        }
+      } catch {
+        // ignore network error and check localStorage for Demo Mode
+      }
+
+      // Fallback: restore Local Demo Mode session from localStorage
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (raw && !cancelled) {
+          const parsed = JSON.parse(raw) as SavedSession;
+          if (parsed.room && parsed.nickname && parsed.room.mode === "local") {
+            setRoom(parsed.room);
+            setNickname(parsed.nickname);
+          }
+        }
+      } catch {
+        // ignore
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
+    restore();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Load local teams for Local Demo mode
+  useEffect(() => {
+    if (!room || room.mode === "cloud") return;
     try {
       const raw = localStorage.getItem(`${LOCAL_TEAMS_PREFIX}${room.code}`);
       if (raw) {
@@ -162,7 +203,7 @@ export function useWardRoom() {
   }, [room]);
 
   const updateTeams = useCallback(
-    (nextTeams: TeamConfig[]) => {
+    async (nextTeams: TeamConfig[]) => {
       if (nextTeams.length === 0) return;
       setTeams(nextTeams);
       if (room) {
@@ -174,123 +215,136 @@ export function useWardRoom() {
         } catch {
           // ignore
         }
+
+        if (room.mode === "cloud") {
+          try {
+            await fetch("/api/rooms", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ teams: nextTeams }),
+            });
+          } catch {
+            // ignore
+          }
+        }
       }
     },
     [room]
   );
 
-  // Restore saved session on mount
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as SavedSession;
-        if (parsed.room && parsed.nickname) {
-          setRoom(parsed.room);
-          setNickname(parsed.nickname);
-        }
-      }
-    } catch {
-      // ignore corrupted session
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Load & subscribe to room cases
+  // Load & sync room cases via secure server API (cloud) or localStorage (local)
   useEffect(() => {
     if (!room) {
       setCases([]);
       return;
     }
 
-    if (room.mode === "cloud" && isSupabaseConfigured()) {
-      const supabase = getSupabaseClient();
-      if (!supabase) return;
-
+    if (room.mode === "cloud") {
       setSyncStatus("syncing");
       let cancelled = false;
 
-      supabase
-        .from("patients")
-        .select("*")
-        .eq("room_id", room.id)
-        .then(({ data, error }) => {
+      async function fetchCloudState(isInitial = false) {
+        if (typeof document !== "undefined" && document.hidden && !isInitial) {
+          return;
+        }
+        try {
+          const res = await fetch("/api/patients", { cache: "no-store" });
           if (cancelled) return;
-          if (!error && data) {
-            setCases(sortCasesByBed((data as DbPatientRow[]).map(rowToPatientCase)));
+          if (res.status === 401) {
+            setSyncError("Session หมดอายุ กรุณาเข้าห้องสายด้วย PIN ใหม่อีกครั้ง");
+            setRoom(null);
+            return;
           }
-          setSyncStatus("cloud");
-        });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            setSyncError(errData.error || "โหลดข้อมูลไม่สำเร็จ");
+            return;
+          }
+          const payload = await res.json();
+          const incomingList = (payload.patients as DbPatientRow[]).map(
+            rowToPatientCase
+          );
 
-      const channel = supabase
-        .channel(`room-patients-${room.id}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "patients",
-            filter: `room_id=eq.${room.id}`,
-          },
-          (payload) => {
-            if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
-              const incoming = rowToPatientCase(payload.new as DbPatientRow);
+          if (Array.isArray(payload.teams) && payload.teams.length > 0) {
+            setTeams(payload.teams as TeamConfig[]);
+          }
 
-              // Ignore Realtime echo while user is actively typing on this case
-              if (pendingTimersRef.current.has(incoming.id)) {
-                return;
-              }
-              const lastLocalAt =
-                localMutationAtRef.current.get(incoming.id) || 0;
-              if (
-                Date.now() - lastLocalAt < 2000 &&
-                incoming.updatedBy === nicknameRef.current
+          setCases((prev) => {
+            if (isInitial) return sortCasesByBed(incomingList);
+            // Merge safely without overwriting any case currently being typed on
+            const prevMap = new Map(prev.map((c) => [c.id, c]));
+            const merged: PatientCase[] = [];
+            const seen = new Set<string>();
+
+            for (const inc of incomingList) {
+              seen.add(inc.id);
+              const local = prevMap.get(inc.id);
+              const isTyping = pendingTimersRef.current.has(inc.id);
+              const lastLocalAt = localMutationAtRef.current.get(inc.id) || 0;
+              const isRecentOwn =
+                Date.now() - lastLocalAt < 2500 &&
+                inc.updatedBy === nicknameRef.current;
+
+              if (local && (isTyping || isRecentOwn)) {
+                merged.push(local);
+              } else if (
+                local &&
+                local.updatedAt &&
+                inc.updatedAt &&
+                new Date(inc.updatedAt).getTime() <
+                  new Date(local.updatedAt).getTime()
               ) {
-                return;
-              }
-
-              setCases((prev) => {
-                const existing = prev.find((c) => c.id === incoming.id);
-                if (
-                  existing &&
-                  existing.updatedAt &&
-                  incoming.updatedAt &&
-                  new Date(incoming.updatedAt).getTime() <
-                    new Date(existing.updatedAt).getTime()
-                ) {
-                  return prev;
-                }
-                const next = existing
-                  ? prev.map((c) => (c.id === incoming.id ? incoming : c))
-                  : [...prev, incoming];
-                return sortCasesByBed(next);
-              });
-            } else if (payload.eventType === "DELETE") {
-              const oldId = (payload.old as { id?: string })?.id;
-              if (oldId) {
-                setCases((prev) => prev.filter((c) => c.id !== oldId));
+                merged.push(local);
+              } else {
+                merged.push(inc);
               }
             }
+
+            // Keep any unsent newly created optimistic cases
+            for (const local of prev) {
+              if (!seen.has(local.id) && pendingTimersRef.current.has(local.id)) {
+                merged.push(local);
+              }
+            }
+
+            return sortCasesByBed(merged);
+          });
+
+          setSyncStatus("cloud");
+          setSyncError(null);
+        } catch {
+          if (!cancelled && isInitial) {
+            setSyncError("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
           }
-        )
-        .subscribe();
+        }
+      }
+
+      fetchCloudState(true);
+      const interval = setInterval(() => fetchCloudState(false), 6000);
+
+      const handleVisibility = () => {
+        if (!document.hidden) fetchCloudState(false);
+      };
+      document.addEventListener("visibilitychange", handleVisibility);
 
       return () => {
         cancelled = true;
-        // Flush any pending debounced saves before unsubscribing
+        clearInterval(interval);
+        document.removeEventListener("visibilitychange", handleVisibility);
         pendingTimersRef.current.forEach((timer, id) => {
           clearTimeout(timer);
           const pendingCase = pendingPayloadsRef.current.get(id);
           if (pendingCase) {
-            supabase
-              .from("patients")
-              .upsert(patientCaseToRow(pendingCase), { onConflict: "id" });
+            fetch("/api/patients", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ row: patientCaseToRow(pendingCase) }),
+              keepalive: true,
+            });
           }
         });
         pendingTimersRef.current.clear();
         pendingPayloadsRef.current.clear();
-        supabase.removeChannel(channel);
       };
     }
 
@@ -339,20 +393,24 @@ export function useWardRoom() {
     }
   }, []);
 
-  const enterDemoWard = useCallback((nextNickname: string) => {
-    const demoRoom: WardRoom = {
-      id: "local-MED-4M",
-      code: "MED-4M",
-      name: "อายุรกรรมชาย 4 (Demo Ward)",
-      mode: "local",
-    };
-    enterRoom(demoRoom, nextNickname.trim() || "นศพ.ดิว");
-  }, [enterRoom]);
+  const enterDemoWard = useCallback(
+    (nextNickname: string) => {
+      const demoRoom: WardRoom = {
+        id: "local-MED-4M",
+        code: "MED-4M",
+        name: "อายุรกรรมชาย 4 (Demo Ward)",
+        mode: "local",
+      };
+      enterRoom(demoRoom, nextNickname.trim() || "นศพ.ดิว");
+    },
+    [enterRoom]
+  );
 
-  const leaveRoom = useCallback(() => {
+  const leaveRoom = useCallback(async () => {
     setRoom(null);
     try {
       localStorage.removeItem(SESSION_KEY);
+      await fetch("/api/rooms", { method: "DELETE" });
     } catch {
       // ignore
     }
@@ -376,6 +434,7 @@ export function useWardRoom() {
       };
 
       setSyncError(null);
+      localMutationAtRef.current.set(withMeta.id, Date.now());
       setCases((prev) => {
         const next = sortCasesByBed([...prev, withMeta]);
         if (room?.mode !== "cloud") persistLocal(next);
@@ -383,16 +442,16 @@ export function useWardRoom() {
       });
 
       if (room?.mode === "cloud") {
-        const supabase = getSupabaseClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("patients")
-            .insert(patientCaseToRow(withMeta));
-          if (error) {
-            setSyncError(`บันทึกไม่สำเร็จ: ${error.message}`);
-            setCases((prev) => prev.filter((c) => c.id !== withMeta.id));
-            return false;
-          }
+        const res = await fetch("/api/patients", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ row: patientCaseToRow(withMeta) }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          setSyncError(`บันทึกไม่สำเร็จ: ${err.error || res.statusText}`);
+          setCases((prev) => prev.filter((c) => c.id !== withMeta.id));
+          return false;
         }
       }
       return true;
@@ -420,30 +479,29 @@ export function useWardRoom() {
       });
 
       if (room?.mode === "cloud") {
-        const supabase = getSupabaseClient();
-        if (supabase) {
-          // Debounce cloud upsert per patient so fast typing never stutters
-          const existingTimer = pendingTimersRef.current.get(withMeta.id);
-          if (existingTimer) clearTimeout(existingTimer);
-          pendingPayloadsRef.current.set(withMeta.id, withMeta);
+        const existingTimer = pendingTimersRef.current.get(withMeta.id);
+        if (existingTimer) clearTimeout(existingTimer);
+        pendingPayloadsRef.current.set(withMeta.id, withMeta);
 
-          const timer = setTimeout(async () => {
-            pendingTimersRef.current.delete(withMeta.id);
-            const latest = pendingPayloadsRef.current.get(withMeta.id);
-            pendingPayloadsRef.current.delete(withMeta.id);
-            if (!latest) return;
+        const timer = setTimeout(async () => {
+          pendingTimersRef.current.delete(withMeta.id);
+          const latest = pendingPayloadsRef.current.get(withMeta.id);
+          pendingPayloadsRef.current.delete(withMeta.id);
+          if (!latest) return;
 
-            localMutationAtRef.current.set(latest.id, Date.now());
-            const { error } = await supabase
-              .from("patients")
-              .upsert(patientCaseToRow(latest), { onConflict: "id" });
-            if (error) {
-              setSyncError(`อัปเดตไม่สำเร็จ: ${error.message}`);
-            }
-          }, 450);
+          localMutationAtRef.current.set(latest.id, Date.now());
+          const res = await fetch("/api/patients", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ row: patientCaseToRow(latest) }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            setSyncError(`อัปเดตไม่สำเร็จ: ${err.error || res.statusText}`);
+          }
+        }, 450);
 
-          pendingTimersRef.current.set(withMeta.id, timer);
-        }
+        pendingTimersRef.current.set(withMeta.id, timer);
       }
       return true;
     },
@@ -484,16 +542,15 @@ export function useWardRoom() {
       });
 
       if (room?.mode === "cloud") {
-        const supabase = getSupabaseClient();
-        if (supabase) {
-          const { error } = await supabase
-            .from("patients")
-            .delete()
-            .eq("id", id);
-          if (error) {
-            setSyncError(`ลบถาวรไม่สำเร็จ: ${error.message}`);
-            return false;
-          }
+        const res = await fetch("/api/patients", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          setSyncError(`ลบถาวรไม่สำเร็จ: ${err.error || res.statusText}`);
+          return false;
         }
       }
       return true;
@@ -502,7 +559,9 @@ export function useWardRoom() {
   );
 
   const emptyTrash = useCallback(async () => {
-    const trashedIds = cases.filter((c) => Boolean(c.deletedAt)).map((c) => c.id);
+    const trashedIds = cases
+      .filter((c) => Boolean(c.deletedAt))
+      .map((c) => c.id);
     if (trashedIds.length === 0) return;
 
     setSyncError(null);
@@ -513,15 +572,14 @@ export function useWardRoom() {
     });
 
     if (room?.mode === "cloud") {
-      const supabase = getSupabaseClient();
-      if (supabase) {
-        const { error } = await supabase
-          .from("patients")
-          .delete()
-          .in("id", trashedIds);
-        if (error) {
-          setSyncError(`ล้างถังขยะไม่สำเร็จ: ${error.message}`);
-        }
+      const res = await fetch("/api/patients", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: trashedIds }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setSyncError(`ล้างถังขยะไม่สำเร็จ: ${err.error || res.statusText}`);
       }
     }
   }, [cases, room, persistLocal]);

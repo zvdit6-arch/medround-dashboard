@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { LabEntry, PatientCase } from "@/types/clinical";
 import { createId, formatShortThaiDate, todayISO } from "@/lib/clinical-utils";
+import { evaluateLabFlag } from "@/lib/lab-flags";
 
 interface LabsSectionProps {
   patient: PatientCase;
@@ -62,6 +63,48 @@ export function LabsSection({ patient, onUpdate }: LabsSectionProps) {
       ...patient,
       labs: patient.labs.filter((l) => l.id !== id),
     });
+  }
+
+  function renderLabCell(
+    field: "hb" | "wbc" | "plt" | "cr" | "na" | "k" | "hco3",
+    value?: string
+  ) {
+    if (!value) return <td className="p-2.5">—</td>;
+    const flag = evaluateLabFlag(field, value);
+    const arrow = flag.dir === "high" ? "↑" : flag.dir === "low" ? "↓" : "";
+    if (flag.severity === "critical") {
+      return (
+        <td className="p-2">
+          <span
+            className="inline-block px-1.5 py-0.5 font-black ink-on-color"
+            style={{
+              background: "var(--nb-red)",
+              border: "1.5px solid #111",
+            }}
+          >
+            {value}
+            {arrow}
+          </span>
+        </td>
+      );
+    }
+    if (flag.severity === "abnormal") {
+      return (
+        <td className="p-2">
+          <span
+            className="inline-block px-1.5 py-0.5 font-black ink-on-color"
+            style={{
+              background: "var(--nb-amber)",
+              border: "1.5px solid #111",
+            }}
+          >
+            {value}
+            {arrow}
+          </span>
+        </td>
+      );
+    }
+    return <td className="p-2.5">{value}</td>;
   }
 
   return (
@@ -276,7 +319,49 @@ export function LabsSection({ patient, onUpdate }: LabsSectionProps) {
                   .filter(Boolean)
                   .join(" · ");
 
-                return (
+                function renderLabCell(
+    field: "hb" | "wbc" | "plt" | "cr" | "na" | "k" | "hco3",
+    value?: string
+  ) {
+    if (!value) return <td className="p-2.5">—</td>;
+    const flag = evaluateLabFlag(field, value);
+    const arrow = flag.dir === "high" ? "↑" : flag.dir === "low" ? "↓" : "";
+    if (flag.severity === "critical") {
+      return (
+        <td className="p-2">
+          <span
+            className="inline-block px-1.5 py-0.5 font-black ink-on-color"
+            style={{
+              background: "var(--nb-red)",
+              border: "1.5px solid #111",
+            }}
+          >
+            {value}
+            {arrow}
+          </span>
+        </td>
+      );
+    }
+    if (flag.severity === "abnormal") {
+      return (
+        <td className="p-2">
+          <span
+            className="inline-block px-1.5 py-0.5 font-black ink-on-color"
+            style={{
+              background: "var(--nb-amber)",
+              border: "1.5px solid #111",
+            }}
+          >
+            {value}
+            {arrow}
+          </span>
+        </td>
+      );
+    }
+    return <td className="p-2.5">{value}</td>;
+  }
+
+  return (
                   <tr
                     key={l.id}
                     style={{ borderTop: "1.5px solid var(--nb-border)" }}
@@ -292,13 +377,13 @@ export function LabsSection({ patient, onUpdate }: LabsSectionProps) {
                         </span>
                       ) : null}
                     </td>
-                    <td className="p-2.5">{l.hb || "—"}</td>
-                    <td className="p-2.5">{l.wbc || "—"}</td>
-                    <td className="p-2.5">{l.plt || "—"}</td>
-                    <td className="p-2.5 font-black">{l.cr || "—"}</td>
-                    <td className="p-2.5">{l.na || "—"}</td>
-                    <td className="p-2.5 font-bold">{l.k || "—"}</td>
-                    <td className="p-2.5">{l.hco3 || "—"}</td>
+                    {renderLabCell("hb", l.hb)}
+                    {renderLabCell("wbc", l.wbc)}
+                    {renderLabCell("plt", l.plt)}
+                    {renderLabCell("cr", l.cr)}
+                    {renderLabCell("na", l.na)}
+                    {renderLabCell("k", l.k)}
+                    {renderLabCell("hco3", l.hco3)}
                     <td className="p-2.5 font-sans">{notes || "—"}</td>
                     <td className="p-2">
                       <button

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   Archive,
+  CheckSquare,
   ClipboardList,
   LayoutGrid,
   Link2,
@@ -28,10 +29,12 @@ interface TopBarProps {
   syncStatus: "cloud" | "local" | "syncing";
   activeView: WorkspaceView;
   nightMode: boolean;
+  pendingTodoCount: number;
   archivedCount: number;
   trashCount: number;
   onChangeView: (view: WorkspaceView) => void;
   onToggleNight: () => void;
+  onOpenWardTodos: () => void;
   onOpenHandover: () => void;
   onPrintWardTable: () => void;
   onOpenNewCase: () => void;
@@ -48,10 +51,12 @@ export function TopBar({
   syncStatus,
   activeView,
   nightMode,
+  pendingTodoCount,
   archivedCount,
   trashCount,
   onChangeView,
   onToggleNight,
+  onOpenWardTodos,
   onOpenHandover,
   onPrintWardTable,
   onOpenNewCase,
@@ -222,6 +227,24 @@ export function TopBar({
 
           <button
             type="button"
+            onClick={onOpenWardTodos}
+            title="งานค้างรวมทั้งวอร์ด"
+            className="nb-btn px-2.5 py-1.5 inline-flex items-center gap-1"
+            style={{
+              background:
+                pendingTodoCount > 0 ? "var(--nb-yellow)" : "var(--nb-surface)",
+              color: pendingTodoCount > 0 ? "#111" : "var(--nb-ink)",
+            }}
+          >
+            <CheckSquare className="w-3.5 h-3.5" />
+            <span>To-do</span>
+            {pendingTodoCount > 0 && (
+              <span className="font-mono font-black">{pendingTodoCount}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenHandover}
             className="nb-btn px-2.5 py-1.5 inline-flex items-center gap-1"
             style={{ background: "var(--nb-surface)" }}
@@ -359,6 +382,25 @@ export function TopBar({
             </div>
 
             <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenWardTodos();
+                  setMobileMenuOpen(false);
+                }}
+                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5 col-span-2"
+                style={{
+                  background:
+                    pendingTodoCount > 0
+                      ? "var(--nb-yellow)"
+                      : "var(--nb-surface)",
+                  color: pendingTodoCount > 0 ? "#111" : "var(--nb-ink)",
+                }}
+              >
+                <CheckSquare className="w-4 h-4" /> งานค้างรวมทั้งวอร์ด (
+                {pendingTodoCount})
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
