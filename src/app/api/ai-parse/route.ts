@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getVerifiedRoomSession } from "@/lib/session";
 
+export const maxDuration = 60;
+
 const SYSTEM_PROMPT = `You are a clinical rounding assistant for Thai internal medicine doctors/externs.
 Extract structured updates from the user's rough Thai/English clinical note (e.g., ward round note, lab dump, ER note) into STRICT JSON.
 NEVER invent clinical values that are not in the input text. Omit fields that are not mentioned.
@@ -90,7 +92,7 @@ async function callGemini(
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 18000);
+  const timeout = setTimeout(() => controller.abort(), 14000);
   try {
     return await fetch(url, {
       method: "POST",
@@ -146,29 +148,49 @@ export async function POST(req: NextRequest) {
     }
 
     const modelsToTry: { model: string; disableThinking: boolean }[] = [
-      { model: "gemini-2.5-flash-lite", disableThinking: true },
       { model: "gemini-2.5-flash", disableThinking: true },
+      { model: "gemini-2.5-flash-lite", disableThinking: false },
       { model: "gemini-flash-latest", disableThinking: false },
     ];
 
     let res: Response | null = null;
+    let lastErrMsg = "";
+
     for (const entry of modelsToTry) {
-      res = await callGemini(apiKey, entry.model, rawText, entry.disableThinking);
-      if (
-        res.ok ||
-        res.status === 429 ||
-        res.status === 401 ||
-        res.status === 403
-      ) {
-        break;
+      try {
+        res = await callGemini(
+          apiKey,
+          entry.model,
+          rawText,
+          entry.disableThinking
+        );
+        if (
+          res.ok ||
+          res.status === 429 ||
+          res.status === 401 ||
+          res.status === 403
+        ) {
+          break;
+        }
+        // Continue to next model on 404/400/5xx
+        const errText = await res.text().catch(() => "");
+        lastErrMsg = `${entry.model}: HTTP ${res.status} ${errText.slice(0, 120)}`;
+        res = null;
+      } catch (e) {
+        lastErrMsg =
+          e instanceof Error && e.name === "AbortError"
+            ? `${entry.model}: timeout`
+            : `${entry.model}: ${e instanceof Error ? e.message : "network error"}`;
+        res = null;
       }
-      // Continue to next model on 404/400 (model deprecated/unavailable)
     }
 
     if (!res) {
       return NextResponse.json(
-        { error: "ไม่สามารถเชื่อมต่อ Gemini API ได้" },
-        { status: 502 }
+        {
+          error: `Gemini ตอบช้าหรือเชื่อมต่อไม่ได้ (${lastErrMsg || "timeout"}) — ลองกดใหม่อีกครั้งครับ`,
+        },
+        { status: 504 }
       );
     }
 
