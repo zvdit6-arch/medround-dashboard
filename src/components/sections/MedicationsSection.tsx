@@ -9,6 +9,14 @@ import {
   MED_CATEGORY_LABELS,
   todayISO,
 } from "@/lib/clinical-utils";
+import {
+  DOSE_SUGGESTIONS,
+  FREQ_SUGGESTIONS,
+  MedPreset,
+  PLAN_DAY_SUGGESTIONS,
+  ROUTE_SUGGESTIONS,
+  searchMedPresets,
+} from "@/lib/med-presets";
 
 interface MedicationsSectionProps {
   patient: PatientCase;
@@ -131,23 +139,71 @@ export function MedicationsSection({
     });
   }
 
+  function applyPreset(
+    preset: MedPreset,
+    form: MedFormState,
+    setForm: (next: MedFormState) => void
+  ) {
+    setForm({
+      ...form,
+      name: preset.name,
+      category: preset.category,
+      dose: preset.dose,
+      route: preset.route,
+      frequency: preset.frequency,
+      plannedDays: preset.plannedDays ? String(preset.plannedDays) : "",
+      note: preset.note || form.note,
+    });
+  }
+
   function renderFormFields(
     form: MedFormState,
     setForm: (next: MedFormState) => void
   ) {
+    const matchedPresets = searchMedPresets(form.name);
+    const doseChips = DOSE_SUGGESTIONS[form.category] || DOSE_SUGGESTIONS.other;
+
     return (
       <>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div>
-            <label className="block font-black mb-1">ชื่อยา *</label>
-            <input
-              className="nb-input font-bold"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="เช่น Meropenem, Ceftriaxone"
-              required
-            />
-          </div>
+        {/* Quick Drug Preset Suggestions */}
+        <div className="space-y-1.5">
+          <label className="block font-black">
+            ชื่อยา *{" "}
+            <span className="font-normal" style={{ color: "var(--nb-muted)" }}>
+              (พิมพ์ชื่อย่อเช่น tazo, mero, ctx, lasix แล้วจิ้มเลือกได้เลย)
+            </span>
+          </label>
+          <input
+            className="nb-input font-bold"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            placeholder="เช่น Tazocin, Meropenem, Ceftriaxone, Lasix"
+            required
+          />
+          {matchedPresets.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {matchedPresets.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => applyPreset(p, form, setForm)}
+                  className="px-2 py-1 text-[11px] font-bold cursor-pointer transition-opacity hover:opacity-85"
+                  style={{
+                    background: "var(--nb-bg)",
+                    border: "1.5px solid var(--nb-border)",
+                  }}
+                >
+                  {p.name}{" "}
+                  <span className="font-mono opacity-75">
+                    {p.dose} {p.route} {p.frequency}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className="block font-black mb-1">หมวดหมู่</label>
             <select
@@ -166,36 +222,98 @@ export function MedicationsSection({
               <option value="other">Other</option>
             </select>
           </div>
-          <div>
-            <label className="block font-black mb-1">ขนาดยา (Dose)</label>
+
+          <div className="space-y-1">
+            <label className="block font-black">ขนาดยา (Dose)</label>
             <input
-              className="nb-input"
+              className="nb-input font-mono font-bold"
               value={form.dose}
               onChange={(e) => setForm({ ...form, dose: e.target.value })}
-              placeholder="เช่น 1 g, 40 mg"
+              placeholder="เช่น 1 g, 4.5 g, 40 mg"
             />
+            <div className="flex flex-wrap gap-1">
+              {doseChips.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setForm({ ...form, dose: d })}
+                  className={`px-1.5 py-0.5 text-[11px] font-mono font-bold cursor-pointer ${
+                    form.dose === d ? "ink-on-color" : ""
+                  }`}
+                  style={{
+                    background:
+                      form.dose === d ? "var(--nb-yellow)" : "var(--nb-bg)",
+                    border: "1.5px solid var(--nb-border)",
+                  }}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div>
-            <label className="block font-black mb-1">Route</label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="space-y-1">
+            <label className="block font-black">Route</label>
             <input
-              className="nb-input"
+              className="nb-input font-mono font-bold"
               value={form.route}
               onChange={(e) => setForm({ ...form, route: e.target.value })}
               placeholder="IV / PO / SC"
             />
+            <div className="flex flex-wrap gap-1">
+              {ROUTE_SUGGESTIONS.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setForm({ ...form, route: r })}
+                  className={`px-1.5 py-0.5 text-[11px] font-mono font-bold cursor-pointer ${
+                    form.route === r ? "ink-on-color" : ""
+                  }`}
+                  style={{
+                    background:
+                      form.route === r ? "var(--nb-yellow)" : "var(--nb-bg)",
+                    border: "1.5px solid var(--nb-border)",
+                  }}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
           </div>
-          <div>
-            <label className="block font-black mb-1">Frequency</label>
+
+          <div className="space-y-1">
+            <label className="block font-black">Frequency</label>
             <input
-              className="nb-input"
+              className="nb-input font-mono font-bold"
               value={form.frequency}
               onChange={(e) => setForm({ ...form, frequency: e.target.value })}
               placeholder="q8h / OD / q12h"
             />
+            <div className="flex flex-wrap gap-1">
+              {FREQ_SUGGESTIONS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setForm({ ...form, frequency: f })}
+                  className={`px-1.5 py-0.5 text-[11px] font-mono font-bold cursor-pointer ${
+                    form.frequency === f ? "ink-on-color" : ""
+                  }`}
+                  style={{
+                    background:
+                      form.frequency === f ? "var(--nb-yellow)" : "var(--nb-bg)",
+                    border: "1.5px solid var(--nb-border)",
+                  }}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className="block font-black mb-1">วันเริ่มยา</label>
             <input
@@ -205,8 +323,8 @@ export function MedicationsSection({
               onChange={(e) => setForm({ ...form, startDate: e.target.value })}
             />
           </div>
-          <div>
-            <label className="block font-black mb-1">Plan กี่วัน (ใส่ว่างได้)</label>
+          <div className="space-y-1">
+            <label className="block font-black">Plan กี่วัน (ใส่ว่างได้)</label>
             <input
               type="number"
               min={1}
@@ -217,6 +335,38 @@ export function MedicationsSection({
               }
               placeholder="7"
             />
+            <div className="flex flex-wrap gap-1">
+              {PLAN_DAY_SUGGESTIONS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setForm({ ...form, plannedDays: d })}
+                  className={`px-2 py-0.5 text-[11px] font-mono font-bold cursor-pointer ${
+                    form.plannedDays === d ? "ink-on-color" : ""
+                  }`}
+                  style={{
+                    background:
+                      form.plannedDays === d
+                        ? "var(--nb-yellow)"
+                        : "var(--nb-bg)",
+                    border: "1.5px solid var(--nb-border)",
+                  }}
+                >
+                  {d} วัน
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, plannedDays: "" })}
+                className="px-2 py-0.5 text-[11px] font-bold cursor-pointer"
+                style={{
+                  background: "var(--nb-bg)",
+                  border: "1.5px solid var(--nb-border)",
+                }}
+              >
+                ไม่กำหนด
+              </button>
+            </div>
           </div>
         </div>
 
@@ -228,6 +378,9 @@ export function MedicationsSection({
             onChange={(e) => setForm({ ...form, note: e.target.value })}
             placeholder="เช่น ปรับตาม CrCl, พิจารณา step-down PO วันที่ 5"
           />
+          <p className="text-[11px] mt-1" style={{ color: "var(--nb-muted)" }}>
+            * ค่าเริ่มต้นเป็นขนาดยาทั่วไป อย่าลืมปรับตาม CrCl / น้ำหนักผู้ป่วยทุกครั้ง
+          </p>
         </div>
       </>
     );
@@ -262,14 +415,14 @@ export function MedicationsSection({
             <button
               type="button"
               onClick={() => setAdding(false)}
-              className="nb-btn px-3 py-1 font-bold"
+              className="nb-btn px-3 py-1.5 font-bold"
               style={{ background: "var(--nb-surface)" }}
             >
               ยกเลิก
             </button>
             <button
               type="submit"
-              className="nb-btn px-4 py-1 font-black ink-on-color"
+              className="nb-btn px-4 py-1.5 font-black ink-on-color"
               style={{ background: "var(--nb-team-b)" }}
             >
               บันทึกยา
@@ -313,14 +466,14 @@ export function MedicationsSection({
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="nb-btn px-3 py-1 font-bold"
+                      className="nb-btn px-3 py-1.5 font-bold"
                       style={{ background: "var(--nb-surface)" }}
                     >
                       ยกเลิก
                     </button>
                     <button
                       type="submit"
-                      className="nb-btn px-4 py-1 font-black inline-flex items-center gap-1 ink-on-color"
+                      className="nb-btn px-4 py-1.5 font-black inline-flex items-center gap-1 ink-on-color"
                       style={{ background: "var(--nb-green)" }}
                     >
                       <Check className="w-3.5 h-3.5" /> บันทึกการแก้ไข
