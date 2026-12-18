@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   Archive,
+  ArrowLeft,
   Copy,
   Pencil,
   Printer,
@@ -39,10 +40,13 @@ export type DetailTab =
 
 interface CaseDetailViewProps {
   patient: PatientCase | null;
+  allCases: PatientCase[];
   teams: TeamConfig[];
   nickname: string;
   activeTab: DetailTab;
   onChangeTab: (tab: DetailTab) => void;
+  onSelectCase: (id: string) => void;
+  onBackToOverview: () => void;
   onUpdate: (updated: PatientCase) => void;
   onDelete: (id: string) => void;
   onCopyCase: (patient: PatientCase) => void;
@@ -51,10 +55,13 @@ interface CaseDetailViewProps {
 
 export function CaseDetailView({
   patient,
+  allCases,
   teams,
   nickname,
   activeTab,
   onChangeTab,
+  onSelectCase,
+  onBackToOverview,
   onUpdate,
   onDelete,
   onCopyCase,
@@ -89,7 +96,32 @@ export function CaseDetailView({
   ];
 
   return (
-    <section className="no-print lg:col-span-9 p-4 sm:p-5 space-y-4 min-w-0">
+    <section className="no-print lg:col-span-9 p-3 sm:p-5 space-y-3 sm:space-y-4 min-w-0">
+      {/* Mobile Quick Bed Switcher (replaces stacked sidebar on phones) */}
+      <div className="flex lg:hidden items-center gap-2">
+        <button
+          type="button"
+          onClick={onBackToOverview}
+          className="nb-btn px-2.5 py-2 text-xs font-black inline-flex items-center gap-1 shrink-0"
+          style={{ background: "var(--nb-surface)" }}
+        >
+          <ArrowLeft className="w-4 h-4" /> วอร์ด
+        </button>
+        <select
+          value={patient.id}
+          onChange={(e) => onSelectCase(e.target.value)}
+          className="nb-input py-1.5 font-bold flex-1 min-w-0"
+          aria-label="เลือกเตียง"
+        >
+          {allCases.map((c) => (
+            <option key={c.id} value={c.id}>
+              BED {c.bedNumber} · {getTeamConfig(teams, c.team).label} · {c.alias}
+              {c.isArchived ? " (D/C)" : ""}
+            </option>
+          ))}
+        </select>
+      </div>
+
       {/* Neo-Brutalist Patient Header */}
       <div className="nb-box overflow-hidden">
         {/* Colored Team Bar */}

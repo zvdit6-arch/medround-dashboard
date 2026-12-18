@@ -6,6 +6,7 @@ import { useWardRoom } from "@/hooks/useWardRoom";
 import { formatCaseForLine, getTeamConfig } from "@/lib/clinical-utils";
 import { RoomGateModal } from "@/components/RoomGateModal";
 import { TopBar, WorkspaceView } from "@/components/TopBar";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { WardOverviewView } from "@/components/WardOverviewView";
 import { CaseSidebar } from "@/components/CaseSidebar";
 import { CaseDetailView, DetailTab } from "@/components/CaseDetailView";
@@ -175,7 +176,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col pb-20 lg:pb-0">
       <TopBar
         room={room}
         nickname={nickname}
@@ -239,10 +240,13 @@ export default function HomePage() {
           />
           <CaseDetailView
             patient={selectedCase}
+            allCases={visibleCases}
             teams={teams}
             nickname={nickname}
             activeTab={activeTab}
             onChangeTab={setActiveTab}
+            onSelectCase={setSelectedId}
+            onBackToOverview={() => setActiveView("overview")}
             onUpdate={updateCase}
             onDelete={(id) => {
               moveToTrash(id);
@@ -336,10 +340,16 @@ export default function HomePage() {
         cases={visibleCases}
       />
 
+      {/* Mobile Bottom Navigation */}
+      <MobileBottomNav
+        activeView={activeView}
+        onChangeView={setActiveView}
+      />
+
       {/* Toast */}
       {toast && (
         <div
-          className="no-print fixed bottom-4 right-4 z-50 px-4 py-2 text-xs font-black ink-on-color"
+          className="no-print fixed bottom-20 lg:bottom-4 right-4 z-50 px-4 py-2 text-xs font-black ink-on-color"
           style={{
             background: "var(--nb-yellow)",
             border: "2px solid var(--nb-border)",

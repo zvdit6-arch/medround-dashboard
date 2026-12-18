@@ -48,7 +48,7 @@ export function CaseSidebar({
 
   return (
     <aside
-      className="no-print lg:col-span-3 p-3 space-y-3"
+      className="no-print hidden lg:block lg:col-span-3 p-3 space-y-3"
       style={{ borderRight: "2px solid var(--nb-border)" }}
     >
       <div className="relative">

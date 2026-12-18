@@ -247,7 +247,7 @@ export function MedicationsSection({
         <button
           type="button"
           onClick={() => setAdding((v) => !v)}
-          className="nb-btn px-3 py-1.5 text-xs font-black inline-flex items-center gap-1 ink-on-color"
+          className="nb-btn px-3 py-2 text-xs font-black inline-flex items-center gap-1 ink-on-color whitespace-nowrap shrink-0"
           style={{ background: "var(--nb-yellow)" }}
         >
           <Plus className="w-3.5 h-3.5" /> เพิ่มยา / ATB
