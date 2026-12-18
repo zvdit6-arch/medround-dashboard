@@ -73,28 +73,45 @@ Return ONLY a valid JSON object matching this exact schema:
   "notesAppend": "string optional for family/teaching/misc notes"
 }`;
 
-async function callGemini(apiKey: string, model: string, text: string) {
+async function callGemini(
+  apiKey: string,
+  model: string,
+  text: string,
+  disableThinking: boolean
+) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: SYSTEM_PROMPT }],
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [{ text }],
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.1,
+    responseMimeType: "application/json",
+    maxOutputTokens: 2048,
+  };
+  if (disableThinking) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 18000);
+  try {
+    return await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: SYSTEM_PROMPT }],
         },
-      ],
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: "application/json",
-      },
-    }),
-  });
-  return res;
+        contents: [
+          {
+            role: "user",
+            parts: [{ text }],
+          },
+        ],
+        generationConfig,
+      }),
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -128,17 +145,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const modelsToTry = [
-      "gemini-3.0-flash",
-      "gemini-2.5-flash",
-      "gemini-2.5-flash-lite",
-      "gemini-flash-latest",
+    const modelsToTry: { model: string; disableThinking: boolean }[] = [
+      { model: "gemini-2.5-flash-lite", disableThinking: true },
+      { model: "gemini-2.5-flash", disableThinking: true },
+      { model: "gemini-flash-latest", disableThinking: false },
     ];
 
     let res: Response | null = null;
-    for (const model of modelsToTry) {
-      res = await callGemini(apiKey, model, rawText);
-      if (res.ok || res.status === 429 || res.status === 401 || res.status === 403) {
+    for (const entry of modelsToTry) {
+      res = await callGemini(apiKey, entry.model, rawText, entry.disableThinking);
+      if (
+        res.ok ||
+        res.status === 429 ||
+        res.status === 401 ||
+        res.status === 403
+      ) {
         break;
       }
       // Continue to next model on 404/400 (model deprecated/unavailable)
