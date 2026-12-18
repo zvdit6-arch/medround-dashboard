@@ -128,9 +128,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let res = await callGemini(apiKey, "gemini-2.5-flash", rawText);
-    if (!res.ok && (res.status === 404 || res.status === 400)) {
-      res = await callGemini(apiKey, "gemini-2.0-flash", rawText);
+    const modelsToTry = [
+      "gemini-3.0-flash",
+      "gemini-2.5-flash",
+      "gemini-2.5-flash-lite",
+      "gemini-flash-latest",
+    ];
+
+    let res: Response | null = null;
+    for (const model of modelsToTry) {
+      res = await callGemini(apiKey, model, rawText);
+      if (res.ok || res.status === 429 || res.status === 401 || res.status === 403) {
+        break;
+      }
+      // Continue to next model on 404/400 (model deprecated/unavailable)
+    }
+
+    if (!res) {
+      return NextResponse.json(
+        { error: "ไม่สามารถเชื่อมต่อ Gemini API ได้" },
+        { status: 502 }
+      );
     }
 
     if (!res.ok) {

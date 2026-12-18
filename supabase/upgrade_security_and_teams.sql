@@ -13,3 +13,6 @@ alter table public.rooms
 -- revoke all on table public.patients from anon, authenticated;
 -- drop policy if exists "Allow room access" on public.rooms;
 -- drop policy if exists "Allow patient access" on public.patients;
+-- grant usage on schema public to service_role;
+-- grant all on table public.rooms to service_role;
+-- grant all on table public.patients to service_role;
