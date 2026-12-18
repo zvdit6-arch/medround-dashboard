@@ -14,6 +14,7 @@ import { WardTableView } from "@/components/WardTableView";
 import { NewCaseModal } from "@/components/NewCaseModal";
 import { HandoverModal } from "@/components/HandoverModal";
 import { TeamSettingsModal } from "@/components/TeamSettingsModal";
+import { ArchivedModal } from "@/components/ArchivedModal";
 import { TrashModal } from "@/components/TrashModal";
 import { PrintViews } from "@/components/PrintViews";
 
@@ -44,7 +45,6 @@ export default function HomePage() {
   const [acuityFilter, setAcuityFilter] = useState<
     "ALL" | AcuityLevel | "MINE"
   >("ALL");
-  const [showArchived, setShowArchived] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>("history");
@@ -53,6 +53,7 @@ export default function HomePage() {
   const [showNewCase, setShowNewCase] = useState(false);
   const [showHandover, setShowHandover] = useState(false);
   const [showTeamSettings, setShowTeamSettings] = useState(false);
+  const [showArchivedModal, setShowArchivedModal] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
   const [printMode, setPrintMode] = useState<"single" | "ward">("ward");
   const [toast, setToast] = useState<string | null>(null);
@@ -107,13 +108,14 @@ export default function HomePage() {
   }
 
   const visibleCases = cases.filter((c) => !c.deletedAt);
+  const activeCases = visibleCases.filter((c) => !c.isArchived);
+  const archivedCases = visibleCases.filter((c) => c.isArchived);
   const trashedCases = cases.filter((c) => Boolean(c.deletedAt));
 
-  // Ensure a valid selected case when in Split View
+  // Ensure a valid selected case when in Split View (prefer active non-D/C cases)
   const selectedCase =
     visibleCases.find((c) => c.id === selectedId) ||
-    visibleCases.find((c) => !c.isArchived) ||
-    visibleCases[0] ||
+    activeCases[0] ||
     null;
 
   function openBedInSplit(id: string) {
@@ -183,6 +185,7 @@ export default function HomePage() {
         syncStatus={syncStatus}
         activeView={activeView}
         nightMode={nightMode}
+        archivedCount={archivedCases.length}
         trashCount={trashedCases.length}
         onChangeView={setActiveView}
         onToggleNight={toggleNightMode}
@@ -190,6 +193,7 @@ export default function HomePage() {
         onPrintWardTable={() => triggerPrint("ward")}
         onOpenNewCase={() => setShowNewCase(true)}
         onOpenTeamSettings={() => setShowTeamSettings(true)}
+        onOpenArchived={() => setShowArchivedModal(true)}
         onOpenTrash={() => setShowTrash(true)}
         onCopyInvite={handleCopyInvite}
         onLeaveRoom={leaveRoom}
@@ -227,20 +231,18 @@ export default function HomePage() {
       {activeView === "split" && (
         <main className="no-print flex-1 grid grid-cols-1 lg:grid-cols-12 min-w-0">
           <CaseSidebar
-            cases={visibleCases}
+            cases={activeCases}
             teams={teams}
             selectedId={selectedCase?.id || null}
             teamFilter={teamFilter}
-            showArchived={showArchived}
             searchQuery={searchQuery}
             onSelect={setSelectedId}
             onChangeTeamFilter={setTeamFilter}
-            onToggleArchived={() => setShowArchived((v) => !v)}
             onChangeSearch={setSearchQuery}
           />
           <CaseDetailView
             patient={selectedCase}
-            allCases={visibleCases}
+            allCases={activeCases}
             teams={teams}
             nickname={nickname}
             activeTab={activeTab}
@@ -307,6 +309,29 @@ export default function HomePage() {
           cases={visibleCases}
           onSaveTeams={handleSaveTeams}
           onClose={() => setShowTeamSettings(false)}
+        />
+      )}
+
+      {showArchivedModal && (
+        <ArchivedModal
+          archivedCases={archivedCases}
+          teams={teams}
+          onInspect={(id) => {
+            setSelectedId(id);
+            setActiveView("split");
+          }}
+          onRestore={(id) => {
+            const target = archivedCases.find((c) => c.id === id);
+            if (target) {
+              updateCase({ ...target, isArchived: false });
+              showToast(`กู้คืน Bed ${target.bedNumber} กลับเข้าวอร์ดแล้ว`);
+            }
+          }}
+          onMoveToTrash={(id) => {
+            moveToTrash(id);
+            showToast("ย้ายเคสไปที่ถังขยะแล้ว");
+          }}
+          onClose={() => setShowArchivedModal(false)}
         />
       )}
 

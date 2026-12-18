@@ -113,12 +113,18 @@ export function CaseDetailView({
           className="nb-input py-1.5 font-bold flex-1 min-w-0"
           aria-label="เลือกเตียง"
         >
-          {allCases.map((c) => (
-            <option key={c.id} value={c.id}>
-              BED {c.bedNumber} · {getTeamConfig(teams, c.team).label} · {c.alias}
-              {c.isArchived ? " (D/C)" : ""}
+          {patient.isArchived && (
+            <option value={patient.id}>
+              BED {patient.bedNumber} · {getTeamConfig(teams, patient.team).label} · {patient.alias} (D/C)
             </option>
-          ))}
+          )}
+          {allCases
+            .filter((c) => !c.isArchived)
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                BED {c.bedNumber} · {getTeamConfig(teams, c.team).label} · {c.alias}
+              </option>
+            ))}
         </select>
       </div>
 

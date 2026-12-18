@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  Archive,
   ClipboardList,
   LayoutGrid,
   Link2,
@@ -27,6 +28,7 @@ interface TopBarProps {
   syncStatus: "cloud" | "local" | "syncing";
   activeView: WorkspaceView;
   nightMode: boolean;
+  archivedCount: number;
   trashCount: number;
   onChangeView: (view: WorkspaceView) => void;
   onToggleNight: () => void;
@@ -34,6 +36,7 @@ interface TopBarProps {
   onPrintWardTable: () => void;
   onOpenNewCase: () => void;
   onOpenTeamSettings: () => void;
+  onOpenArchived: () => void;
   onOpenTrash: () => void;
   onCopyInvite: () => void;
   onLeaveRoom: () => void;
@@ -45,6 +48,7 @@ export function TopBar({
   syncStatus,
   activeView,
   nightMode,
+  archivedCount,
   trashCount,
   onChangeView,
   onToggleNight,
@@ -52,6 +56,7 @@ export function TopBar({
   onPrintWardTable,
   onOpenNewCase,
   onOpenTeamSettings,
+  onOpenArchived,
   onOpenTrash,
   onCopyInvite,
   onLeaveRoom,
@@ -248,6 +253,24 @@ export function TopBar({
 
           <button
             type="button"
+            onClick={onOpenArchived}
+            title="เคสที่ D/C แล้ว"
+            className="nb-btn px-2 py-1.5 inline-flex items-center gap-1"
+            style={{
+              background:
+                archivedCount > 0 ? "var(--nb-amber)" : "var(--nb-surface)",
+              color: archivedCount > 0 ? "#111" : "var(--nb-ink)",
+            }}
+          >
+            <Archive className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">D/C</span>
+            {archivedCount > 0 && (
+              <span className="font-mono font-black">{archivedCount}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenTrash}
             title="ถังขยะ (เคสที่เผลอลบ)"
             className="nb-btn px-2 py-1.5 inline-flex items-center gap-1"
@@ -390,6 +413,22 @@ export function TopBar({
                 style={{ background: "var(--nb-surface)" }}
               >
                 <Printer className="w-4 h-4" /> Print ตารางรวม
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenArchived();
+                  setMobileMenuOpen(false);
+                }}
+                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5"
+                style={{
+                  background:
+                    archivedCount > 0 ? "var(--nb-amber)" : "var(--nb-surface)",
+                  color: archivedCount > 0 ? "#111" : "var(--nb-ink)",
+                }}
+              >
+                <Archive className="w-4 h-4" /> เคส D/C ({archivedCount})
               </button>
 
               <button

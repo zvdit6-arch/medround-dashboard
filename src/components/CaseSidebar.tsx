@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { PatientCase, TeamConfig } from "@/types/clinical";
 import {
   ACUITY_META,
@@ -13,11 +13,9 @@ interface CaseSidebarProps {
   teams: TeamConfig[];
   selectedId: string | null;
   teamFilter: string;
-  showArchived: boolean;
   searchQuery: string;
   onSelect: (id: string) => void;
   onChangeTeamFilter: (t: string) => void;
-  onToggleArchived: () => void;
   onChangeSearch: (q: string) => void;
 }
 
@@ -26,17 +24,13 @@ export function CaseSidebar({
   teams,
   selectedId,
   teamFilter,
-  showArchived,
   searchQuery,
   onSelect,
   onChangeTeamFilter,
-  onToggleArchived,
   onChangeSearch,
 }: CaseSidebarProps) {
-  const archivedCount = cases.filter((c) => c.isArchived).length;
-
   const filtered = cases.filter((c) => {
-    if (Boolean(c.isArchived) !== showArchived) return false;
+    if (c.isArchived) return false;
     if (teamFilter !== "ALL" && c.team !== teamFilter) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -92,20 +86,6 @@ export function CaseSidebar({
             </button>
           );
         })}
-
-        <button
-          type="button"
-          onClick={onToggleArchived}
-          className={`nb-btn px-2 py-1 inline-flex items-center gap-1 ${
-            showArchived ? "ink-on-color" : ""
-          }`}
-          style={{
-            background: showArchived ? "var(--nb-amber)" : "var(--nb-surface)",
-          }}
-        >
-          <Archive className="w-3 h-3" />
-          D/C ({archivedCount})
-        </button>
       </div>
 
       {/* Bed Cards */}
@@ -115,9 +95,7 @@ export function CaseSidebar({
             className="nb-box-sm p-4 text-xs text-center font-semibold"
             style={{ color: "var(--nb-muted)" }}
           >
-            {showArchived
-              ? "ยังไม่มีเคสที่ D/C / Archive"
-              : "ไม่พบเคสที่ตรงกับตัวกรอง"}
+            ไม่พบเคสที่กำลังดูแลในสายนี้
           </div>
         ) : (
           filtered.map((c) => {
