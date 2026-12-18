@@ -78,6 +78,7 @@ function rowToPatientCase(row: DbPatientRow): PatientCase {
     dailyProgress: d.dailyProgress || [],
     labs: d.labs || [],
     todos: d.todos || [],
+    notes: d.notes || "",
     updatedBy: row.updated_by || "",
     updatedAt: row.updated_at || new Date().toISOString(),
   };
@@ -111,6 +112,7 @@ function patientCaseToRow(c: PatientCase) {
       dailyProgress: c.dailyProgress,
       labs: c.labs,
       todos: c.todos,
+      notes: c.notes || "",
     },
     updated_by: c.updatedBy,
     updated_at: c.updatedAt,

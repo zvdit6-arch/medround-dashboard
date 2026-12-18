@@ -161,6 +161,7 @@ export interface PatientCase {
   dailyProgress: DailyProgressEntry[];
   labs: LabEntry[];
   todos: TodoItem[];
+  notes?: string;
   updatedBy: string;
   updatedAt: string;
 }

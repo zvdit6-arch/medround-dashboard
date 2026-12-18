@@ -28,6 +28,7 @@ import { DailyProgressSection } from "@/components/sections/DailyProgressSection
 import { MedicationsSection } from "@/components/sections/MedicationsSection";
 import { LabsSection } from "@/components/sections/LabsSection";
 import { TodoSection } from "@/components/sections/TodoSection";
+import { NotesSection } from "@/components/sections/NotesSection";
 import { EditCaseModal } from "@/components/EditCaseModal";
 
 export type DetailTab =
@@ -36,7 +37,8 @@ export type DetailTab =
   | "soap"
   | "meds"
   | "labs"
-  | "todo";
+  | "todo"
+  | "notes";
 
 interface CaseDetailViewProps {
   patient: PatientCase | null;
@@ -93,6 +95,7 @@ export function CaseDetailView({
     { key: "meds", label: `ยา & ATB (${patient.medications.length})` },
     { key: "labs", label: `Labs (${patient.labs.length})` },
     { key: "todo", label: `To-do (${pendingCount})` },
+    { key: "notes", label: patient.notes?.trim() ? "Note ●" : "Note" },
   ];
 
   return (
@@ -371,6 +374,9 @@ export function CaseDetailView({
             nickname={nickname}
             onUpdate={onUpdate}
           />
+        )}
+        {activeTab === "notes" && (
+          <NotesSection patient={patient} onUpdate={onUpdate} />
         )}
       </div>
 

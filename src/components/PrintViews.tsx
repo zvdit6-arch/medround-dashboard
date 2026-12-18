@@ -136,6 +136,16 @@ export function PrintViews({
           </div>
         </div>
 
+        {/* Additional Notes */}
+        {c.notes?.trim() && (
+          <div className="border border-black p-2 space-y-1">
+            <div className="font-black uppercase text-[11px] border-b border-black pb-0.5">
+              Additional Notes
+            </div>
+            <div className="whitespace-pre-wrap">{c.notes}</div>
+          </div>
+        )}
+
         {/* Bedside Handwritten Notes Area */}
         <div className="border border-black p-2">
           <div className="font-black uppercase text-[11px] mb-2">
