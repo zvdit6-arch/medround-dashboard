@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AcuityLevel, PatientCase, TeamConfig } from "@/types/clinical";
 import { useWardRoom } from "@/hooks/useWardRoom";
-import { formatCaseForLine, getTeamConfig } from "@/lib/clinical-utils";
+import { createId, formatCaseForLine, getTeamConfig, todayISO } from "@/lib/clinical-utils";
 import { RoomGateModal } from "@/components/RoomGateModal";
 import { TopBar, WorkspaceView } from "@/components/TopBar";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
@@ -17,6 +17,7 @@ import { TeamSettingsModal } from "@/components/TeamSettingsModal";
 import { ArchivedModal } from "@/components/ArchivedModal";
 import { TrashModal } from "@/components/TrashModal";
 import { WardTodosModal } from "@/components/WardTodosModal";
+import { DrugGuideModal } from "@/components/DrugGuideModal";
 import { PrintViews } from "@/components/PrintViews";
 
 export default function HomePage() {
@@ -56,6 +57,7 @@ export default function HomePage() {
   const [showTeamSettings, setShowTeamSettings] = useState(false);
   const [showArchivedModal, setShowArchivedModal] = useState(false);
   const [showWardTodos, setShowWardTodos] = useState(false);
+  const [showDrugGuide, setShowDrugGuide] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
   const [printMode, setPrintMode] = useState<"single" | "ward">("ward");
   const [toast, setToast] = useState<string | null>(null);
@@ -197,6 +199,7 @@ export default function HomePage() {
         onChangeView={setActiveView}
         onToggleNight={toggleNightMode}
         onOpenWardTodos={() => setShowWardTodos(true)}
+        onOpenDrugGuide={() => setShowDrugGuide(true)}
         onOpenHandover={() => setShowHandover(true)}
         onPrintWardTable={() => triggerPrint("ward")}
         onOpenNewCase={() => setShowNewCase(true)}
@@ -363,6 +366,35 @@ export default function HomePage() {
             setActiveTab("todo");
           }}
           onClose={() => setShowWardTodos(false)}
+        />
+      )}
+
+      {showDrugGuide && (
+        <DrugGuideModal
+          selectedCase={selectedCase}
+          onAddToCase={(preset) => {
+            if (!selectedCase) return;
+            updateCase({
+              ...selectedCase,
+              medications: [
+                {
+                  id: createId("med"),
+                  name: preset.name,
+                  dose: preset.dose,
+                  route: preset.route,
+                  frequency: preset.frequency,
+                  category: preset.category,
+                  startDate: todayISO(),
+                  plannedDays: preset.plannedDays,
+                  isActive: true,
+                  note: preset.note,
+                },
+                ...selectedCase.medications,
+              ],
+            });
+            showToast(`เพิ่ม ${preset.name} เข้า Bed ${selectedCase.bedNumber} แล้ว`);
+          }}
+          onClose={() => setShowDrugGuide(false)}
         />
       )}
 

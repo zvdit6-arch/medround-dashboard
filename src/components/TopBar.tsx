@@ -11,6 +11,7 @@ import {
   Menu,
   Moon,
   Palette,
+  Pill,
   Plus,
   Printer,
   Share2,
@@ -35,6 +36,7 @@ interface TopBarProps {
   onChangeView: (view: WorkspaceView) => void;
   onToggleNight: () => void;
   onOpenWardTodos: () => void;
+  onOpenDrugGuide: () => void;
   onOpenHandover: () => void;
   onPrintWardTable: () => void;
   onOpenNewCase: () => void;
@@ -57,6 +59,7 @@ export function TopBar({
   onChangeView,
   onToggleNight,
   onOpenWardTodos,
+  onOpenDrugGuide,
   onOpenHandover,
   onPrintWardTable,
   onOpenNewCase,
@@ -223,6 +226,17 @@ export function TopBar({
             <span className="hidden xl:inline">
               {nightMode ? "กลางวัน" : "เวรดึก"}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenDrugGuide}
+            title="คู่มือยาเมด & Dose (94 รายการ)"
+            className="nb-btn px-2 py-1.5 inline-flex items-center gap-1"
+            style={{ background: "var(--nb-surface)" }}
+          >
+            <Pill className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">คู่มือยา</span>
           </button>
 
           <button
@@ -399,6 +413,18 @@ export function TopBar({
               >
                 <CheckSquare className="w-4 h-4" /> งานค้างรวมทั้งวอร์ด (
                 {pendingTodoCount})
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenDrugGuide();
+                  setMobileMenuOpen(false);
+                }}
+                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5 col-span-2 ink-on-color"
+                style={{ background: "var(--nb-team-a)" }}
+              >
+                <Pill className="w-4 h-4" /> คู่มือยาเมด &amp; Dose (94 รายการ)
               </button>
 
               <button
