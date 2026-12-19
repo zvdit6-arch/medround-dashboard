@@ -96,19 +96,21 @@ body {
   box-shadow: 2px 2px 0px var(--nb-shadow);
 }
 
-.nb-input {
-  background-color: var(--nb-surface);
-  color: var(--nb-ink);
-  border: 2px solid var(--nb-border);
-  padding: 0.45rem 0.65rem;
-  font-size: 0.8125rem;
-  width: 100%;
-  outline: none;
-  border-radius: 0;
-}
+@layer components {
+  .nb-input {
+    background-color: var(--nb-surface);
+    color: var(--nb-ink);
+    border: 2px solid var(--nb-border);
+    padding: 0.45rem 0.65rem;
+    font-size: 0.8125rem;
+    width: 100%;
+    outline: none;
+    border-radius: 0;
+  }
 
-.nb-input:focus {
-  box-shadow: 2px 2px 0px var(--nb-shadow);
+  .nb-input:focus {
+    box-shadow: 2px 2px 0px var(--nb-shadow);
+  }
 }
 
 /* Prevent iOS Safari / PWA auto-zoom on input focus (requires >= 16px) */

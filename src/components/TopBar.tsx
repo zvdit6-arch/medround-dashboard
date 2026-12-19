@@ -69,23 +69,23 @@ export function TopBar({
   onCopyInvite,
   onLeaveRoom,
 }: TopBarProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <>
       <header
-        className="no-print sticky top-0 z-30 safe-top px-3 sm:px-4 pb-2.5 flex items-center justify-between gap-2"
+        className="no-print sticky top-0 z-30 safe-top px-3 sm:px-4 pb-2.5 flex items-center justify-between gap-3"
         style={{
           background: "var(--nb-bg)",
           borderBottom: "2px solid var(--nb-border)",
         }}
       >
-        {/* Brand + Room Info */}
-        <div className="flex items-center gap-2 min-w-0">
+        {/* Left: Brand + Room Info */}
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => onChangeView("overview")}
-            className="px-2 py-1 font-black tracking-tight text-xs sm:text-sm uppercase ink-on-color cursor-pointer shrink-0"
+            className="px-2.5 py-1 font-black tracking-tight text-xs sm:text-sm uppercase ink-on-color cursor-pointer shrink-0 whitespace-nowrap"
             style={{
               background: "var(--nb-yellow)",
               border: "2px solid var(--nb-border)",
@@ -97,14 +97,14 @@ export function TopBar({
 
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-xs sm:text-sm truncate max-w-[130px] sm:max-w-[210px]">
+              <span className="font-extrabold text-xs sm:text-sm truncate max-w-[140px] sm:max-w-[200px]">
                 {room.name}
               </span>
               <button
                 type="button"
                 onClick={onCopyInvite}
                 title="คัดลอกลิงก์เชิญเพื่อนร่วมสาย"
-                className="hidden sm:inline-flex items-center gap-1 text-xs font-mono font-bold px-1.5 py-0.5 cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono font-bold px-1.5 py-0.5 cursor-pointer shrink-0 whitespace-nowrap"
                 style={{
                   border: "2px solid var(--nb-border)",
                   background: "var(--nb-surface)",
@@ -114,7 +114,14 @@ export function TopBar({
                 <Link2 className="w-3 h-3" />
               </button>
               <span
-                className="inline-flex items-center gap-1 text-[10px] font-black px-1.5 py-0.5 ink-on-color shrink-0"
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                title={
+                  syncStatus === "cloud"
+                    ? "Live Sync Active"
+                    : syncStatus === "syncing"
+                      ? "กำลังซิงก์..."
+                      : "Local Demo Mode"
+                }
                 style={{
                   background:
                     syncStatus === "cloud"
@@ -124,16 +131,7 @@ export function TopBar({
                         : "var(--nb-yellow)",
                   border: "1.5px solid #111",
                 }}
-              >
-                ●{" "}
-                <span className="hidden sm:inline">
-                  {syncStatus === "cloud"
-                    ? "LIVE SYNC"
-                    : syncStatus === "syncing"
-                      ? "SYNCING"
-                      : "LOCAL"}
-                </span>
-              </span>
+              />
             </div>
             <div
               className="text-[11px] font-semibold truncate"
@@ -144,12 +142,12 @@ export function TopBar({
           </div>
         </div>
 
-        {/* Desktop 3-View Switcher (hidden on mobile; mobile uses Bottom Nav) */}
-        <nav className="hidden lg:flex items-center gap-1.5 text-xs font-bold">
+        {/* Center: Desktop 3-View Switcher (single-line, zero wrapping) */}
+        <nav className="hidden lg:flex items-center gap-1.5 text-xs font-black shrink-0">
           <button
             type="button"
             onClick={() => onChangeView("overview")}
-            className={`nb-btn px-2.5 py-1.5 inline-flex items-center gap-1.5 ${
+            className={`nb-btn px-3 py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap ${
               activeView === "overview" ? "ink-on-color" : ""
             }`}
             style={{
@@ -166,14 +164,12 @@ export function TopBar({
           <button
             type="button"
             onClick={() => onChangeView("split")}
-            className={`nb-btn px-2.5 py-1.5 inline-flex items-center gap-1.5 ${
+            className={`nb-btn px-3 py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap ${
               activeView === "split" ? "ink-on-color" : ""
             }`}
             style={{
               background:
-                activeView === "split"
-                  ? "var(--nb-yellow)"
-                  : "var(--nb-surface)",
+                activeView === "split" ? "var(--nb-yellow)" : "var(--nb-surface)",
             }}
           >
             <ClipboardList className="w-3.5 h-3.5" />
@@ -183,67 +179,37 @@ export function TopBar({
           <button
             type="button"
             onClick={() => onChangeView("table")}
-            className={`nb-btn px-2.5 py-1.5 inline-flex items-center gap-1.5 ${
+            className={`nb-btn px-3 py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap ${
               activeView === "table" ? "ink-on-color" : ""
             }`}
             style={{
               background:
-                activeView === "table"
-                  ? "var(--nb-yellow)"
-                  : "var(--nb-surface)",
+                activeView === "table" ? "var(--nb-yellow)" : "var(--nb-surface)",
             }}
           >
             <Table2 className="w-3.5 h-3.5" />
-            <span>ตารางรวม (Print)</span>
+            <span>ตารางรวม</span>
           </button>
         </nav>
 
-        {/* Desktop Action Buttons */}
-        <div className="hidden lg:flex items-center gap-1.5 text-xs font-bold">
-          <button
-            type="button"
-            onClick={onOpenTeamSettings}
-            title="จัดการสายและสีประจำสาย"
-            className="nb-btn px-2 py-1.5 inline-flex items-center gap-1"
-            style={{ background: "var(--nb-surface)" }}
-          >
-            <Palette className="w-3.5 h-3.5" />
-            <span className="hidden xl:inline">สีสาย</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleNight}
-            title={nightMode ? "สลับเป็นโหมดกลางวัน" : "สลับเป็นโหมดเวรดึก"}
-            className="nb-btn px-2 py-1.5 inline-flex items-center gap-1"
-            style={{ background: "var(--nb-surface)" }}
-          >
-            {nightMode ? (
-              <Sun className="w-3.5 h-3.5" />
-            ) : (
-              <Moon className="w-3.5 h-3.5" />
-            )}
-            <span className="hidden xl:inline">
-              {nightMode ? "กลางวัน" : "เวรดึก"}
-            </span>
-          </button>
-
+        {/* Right: Clean Primary Actions + Unified Menu Button */}
+        <div className="flex items-center gap-1.5 text-xs font-black shrink-0">
           <button
             type="button"
             onClick={onOpenDrugGuide}
             title="คู่มือยาเมด & Dose (94 รายการ)"
-            className="nb-btn px-2 py-1.5 inline-flex items-center gap-1"
+            className="hidden md:inline-flex nb-btn px-2.5 py-1.5 items-center gap-1.5 whitespace-nowrap"
             style={{ background: "var(--nb-surface)" }}
           >
             <Pill className="w-3.5 h-3.5" />
-            <span className="hidden xl:inline">คู่มือยา</span>
+            <span>คู่มือยา</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenWardTodos}
             title="งานค้างรวมทั้งวอร์ด"
-            className="nb-btn px-2.5 py-1.5 inline-flex items-center gap-1"
+            className="hidden md:inline-flex nb-btn px-2.5 py-1.5 items-center gap-1.5 whitespace-nowrap"
             style={{
               background:
                 pendingTodoCount > 0 ? "var(--nb-yellow)" : "var(--nb-surface)",
@@ -259,29 +225,8 @@ export function TopBar({
 
           <button
             type="button"
-            onClick={onOpenHandover}
-            className="nb-btn px-2.5 py-1.5 inline-flex items-center gap-1"
-            style={{ background: "var(--nb-surface)" }}
-          >
-            <Share2 className="w-3.5 h-3.5" />
-            <span>ส่งเวร LINE</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onPrintWardTable}
-            title="Print ตารางแดชบอร์ดรวม (A4 แนวนอน)"
-            className="nb-btn px-2 py-1.5 inline-flex items-center gap-1"
-            style={{ background: "var(--nb-surface)" }}
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span className="hidden xl:inline">Print ตาราง</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onOpenNewCase}
-            className="nb-btn px-3 py-1.5 inline-flex items-center gap-1 ink-on-color"
+            className="nb-btn px-3 py-1.5 inline-flex items-center gap-1 ink-on-color whitespace-nowrap"
             style={{ background: "var(--nb-team-b)" }}
           >
             <Plus className="w-3.5 h-3.5" />
@@ -290,72 +235,19 @@ export function TopBar({
 
           <button
             type="button"
-            onClick={onOpenArchived}
-            title="เคสที่ D/C แล้ว"
-            className="nb-btn px-2 py-1.5 inline-flex items-center gap-1"
-            style={{
-              background:
-                archivedCount > 0 ? "var(--nb-amber)" : "var(--nb-surface)",
-              color: archivedCount > 0 ? "#111" : "var(--nb-ink)",
-            }}
-          >
-            <Archive className="w-3.5 h-3.5" />
-            <span className="hidden xl:inline">D/C</span>
-            {archivedCount > 0 && (
-              <span className="font-mono font-black">{archivedCount}</span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenTrash}
-            title="ถังขยะ (เคสที่เผลอลบ)"
-            className="nb-btn px-2 py-1.5 inline-flex items-center gap-1"
-            style={{
-              background: trashCount > 0 ? "var(--nb-red)" : "var(--nb-surface)",
-              color: trashCount > 0 ? "#111" : "var(--nb-ink)",
-            }}
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            {trashCount > 0 && (
-              <span className="font-mono font-black">{trashCount}</span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onLeaveRoom}
-            title="เปลี่ยนห้องสาย"
-            className="nb-btn p-1.5"
-            style={{ background: "var(--nb-surface)" }}
-          >
-            <LogOut className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {/* Mobile Compact Actions (only + เคส & Menu drawer) */}
-        <div className="flex lg:hidden items-center gap-1.5 text-xs font-black shrink-0">
-          <button
-            type="button"
-            onClick={onOpenNewCase}
-            className="nb-btn px-2.5 py-1.5 inline-flex items-center gap-1 ink-on-color whitespace-nowrap"
-            style={{ background: "var(--nb-team-b)" }}
-          >
-            <Plus className="w-3.5 h-3.5" /> เคสใหม่
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            className="nb-btn p-1.5 relative"
+            onClick={() => setMenuOpen((v) => !v)}
+            className="nb-btn px-2.5 py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap relative"
             style={{ background: "var(--nb-surface)" }}
             aria-label="เมนูเพิ่มเติม"
+            title="ส่งเวร LINE · Print · D/C · สีสาย · เวรดึก · ถังขยะ"
           >
-            {mobileMenuOpen ? (
+            {menuOpen ? (
               <X className="w-4 h-4" />
             ) : (
               <Menu className="w-4 h-4" />
             )}
-            {trashCount > 0 && !mobileMenuOpen && (
+            <span className="hidden xl:inline">เมนู</span>
+            {trashCount > 0 && !menuOpen && (
               <span
                 className="w-2.5 h-2.5 rounded-full absolute -top-1 -right-1"
                 style={{
@@ -368,30 +260,30 @@ export function TopBar({
         </div>
       </header>
 
-      {/* Mobile Dropdown Menu Sheet */}
-      {mobileMenuOpen && (
+      {/* Unified Tools Dropdown Sheet (works cleanly on both Desktop & Mobile) */}
+      {menuOpen && (
         <div
-          className="no-print lg:hidden fixed inset-0 z-40 bg-black/50"
-          onClick={() => setMobileMenuOpen(false)}
+          className="no-print fixed inset-0 z-40 bg-black/40 flex justify-end items-start p-3 sm:p-4 pt-16"
+          onClick={() => setMenuOpen(false)}
         >
           <div
-            className="nb-box m-3 mt-16 p-3 space-y-2 text-xs font-bold"
+            className="nb-box w-full max-w-sm p-3.5 space-y-2.5 text-xs font-bold"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-2 border-b border-current/20">
               <span className="font-black">
-                ห้องสาย: <span className="font-mono">{room.code}</span>
+                ห้อง: <span className="font-mono">{room.code}</span>
               </span>
               <button
                 type="button"
                 onClick={() => {
                   onCopyInvite();
-                  setMobileMenuOpen(false);
+                  setMenuOpen(false);
                 }}
                 className="nb-btn px-2.5 py-1 inline-flex items-center gap-1 ink-on-color"
                 style={{ background: "var(--nb-yellow)" }}
               >
-                <Link2 className="w-3.5 h-3.5" /> ก๊อปลิงก์เชิญ
+                <Link2 className="w-3.5 h-3.5" /> ก๊อปลิงก์เชิญเพื่อน
               </button>
             </div>
 
@@ -400,9 +292,9 @@ export function TopBar({
                 type="button"
                 onClick={() => {
                   onOpenWardTodos();
-                  setMobileMenuOpen(false);
+                  setMenuOpen(false);
                 }}
-                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5 col-span-2"
+                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5 md:hidden col-span-2"
                 style={{
                   background:
                     pendingTodoCount > 0
@@ -419,9 +311,9 @@ export function TopBar({
                 type="button"
                 onClick={() => {
                   onOpenDrugGuide();
-                  setMobileMenuOpen(false);
+                  setMenuOpen(false);
                 }}
-                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5 col-span-2 ink-on-color"
+                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5 md:hidden col-span-2 ink-on-color"
                 style={{ background: "var(--nb-team-a)" }}
               >
                 <Pill className="w-4 h-4" /> คู่มือยาเมด &amp; Dose (94 รายการ)
@@ -431,7 +323,7 @@ export function TopBar({
                 type="button"
                 onClick={() => {
                   onOpenHandover();
-                  setMobileMenuOpen(false);
+                  setMenuOpen(false);
                 }}
                 className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5"
                 style={{ background: "var(--nb-surface)" }}
@@ -442,8 +334,36 @@ export function TopBar({
               <button
                 type="button"
                 onClick={() => {
+                  onPrintWardTable();
+                  setMenuOpen(false);
+                }}
+                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5"
+                style={{ background: "var(--nb-surface)" }}
+              >
+                <Printer className="w-4 h-4" /> Print ตารางรวม
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenArchived();
+                  setMenuOpen(false);
+                }}
+                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5"
+                style={{
+                  background:
+                    archivedCount > 0 ? "var(--nb-amber)" : "var(--nb-surface)",
+                  color: archivedCount > 0 ? "#111" : "var(--nb-ink)",
+                }}
+              >
+                <Archive className="w-4 h-4" /> เคส D/C ({archivedCount})
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
                   onOpenTeamSettings();
-                  setMobileMenuOpen(false);
+                  setMenuOpen(false);
                 }}
                 className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5"
                 style={{ background: "var(--nb-surface)" }}
@@ -455,7 +375,7 @@ export function TopBar({
                 type="button"
                 onClick={() => {
                   onToggleNight();
-                  setMobileMenuOpen(false);
+                  setMenuOpen(false);
                 }}
                 className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5"
                 style={{ background: "var(--nb-surface)" }}
@@ -474,36 +394,8 @@ export function TopBar({
               <button
                 type="button"
                 onClick={() => {
-                  onPrintWardTable();
-                  setMobileMenuOpen(false);
-                }}
-                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5"
-                style={{ background: "var(--nb-surface)" }}
-              >
-                <Printer className="w-4 h-4" /> Print ตารางรวม
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenArchived();
-                  setMobileMenuOpen(false);
-                }}
-                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5"
-                style={{
-                  background:
-                    archivedCount > 0 ? "var(--nb-amber)" : "var(--nb-surface)",
-                  color: archivedCount > 0 ? "#111" : "var(--nb-ink)",
-                }}
-              >
-                <Archive className="w-4 h-4" /> เคส D/C ({archivedCount})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
                   onOpenTrash();
-                  setMobileMenuOpen(false);
+                  setMenuOpen(false);
                 }}
                 className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5"
                 style={{
@@ -518,13 +410,13 @@ export function TopBar({
               <button
                 type="button"
                 onClick={() => {
-                  setMobileMenuOpen(false);
+                  setMenuOpen(false);
                   onLeaveRoom();
                 }}
-                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5"
+                className="nb-btn py-2.5 px-3 inline-flex items-center justify-center gap-1.5 col-span-2"
                 style={{ background: "var(--nb-surface)" }}
               >
-                <LogOut className="w-4 h-4" /> เปลี่ยนห้องสาย
+                <LogOut className="w-4 h-4" /> เปลี่ยนห้องสาย / ออกจากห้อง
               </button>
             </div>
           </div>
